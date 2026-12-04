@@ -76,3 +76,11 @@
 .gallery-hint {
   margin-top: var(--ds-space-200, 16px);
 }
+
+.preview-frame {
+  max-width: 720px;
+  margin: var(--ds-space-300, 24px) auto;
+  padding: 0 var(--ds-space-200, 16px);
+  border: 1px dashed var(--ds-border, #0b120e24);
+  border-radius: var(--pulse-radius);
+}
