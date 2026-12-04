@@ -197,6 +197,10 @@
   stroke-dasharray: 2 4;
 }
 
+.history-empty {
+  margin: 0;
+}
+
 .history-detail {
   display: flex;
   flex-wrap: wrap;

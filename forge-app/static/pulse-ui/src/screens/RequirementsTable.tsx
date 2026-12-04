@@ -10,7 +10,7 @@ import { IconArrowRight } from '../components/icons';
 import { ErrorState, LoadingState } from '../components/states';
 import { formatDateTime, formatUs } from '../lib/format';
 import { openIssue } from '../lib/host';
-import { STATUS_RANK, STATUS_WORD } from '../lib/words';
+import { STATUS_RANK, STATUS_WORD, ownerText } from '../lib/words';
 
 interface Props {
   api: PulseApi;
@@ -81,7 +81,8 @@ export function RequirementsTable({ api, projectKey, siteUrl, timeZone }: Props)
 
       {rows.length === 0 ? (
         <p className="reqtable-empty subtle">
-          No timing requirements yet. They show up here once PULSE receives its first test run.
+          No requirements or runs yet. Demo data loads when PULSE is installed, and real results appear after the
+          first test run.
         </p>
       ) : (
         <>
@@ -149,7 +150,7 @@ export function RequirementsTable({ api, projectKey, siteUrl, timeZone }: Props)
                       <td>
                         <StatusChip status={current.status} size="small" />
                       </td>
-                      <td className="owner-col subtle">{req.owner_name ?? 'Not assigned'}</td>
+                      <td className="owner-col subtle">{ownerText(req)}</td>
                     </tr>
                   );
                 })}

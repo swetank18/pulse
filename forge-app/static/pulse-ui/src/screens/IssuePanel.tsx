@@ -10,7 +10,7 @@ import { Button, DemoTag, InfoTip, Section } from '../components/bits';
 import { IconSparkle, IconWarning } from '../components/icons';
 import { ErrorState, LoadingState } from '../components/states';
 import { atRiskFromUs, formatCount, formatDateTime, formatTarget, formatUs } from '../lib/format';
-import { REASON_TEXT, TIPS } from '../lib/words';
+import { REASON_TEXT, TIPS, lastRunsText, ownerText } from '../lib/words';
 
 interface Props {
   api: PulseApi;
@@ -68,8 +68,10 @@ export function IssuePanel({ api, issueKey, timeZone }: Props) {
   const reasonLine = current.reasons.length
     ? current.reasons.map((r) => REASON_TEXT[r]).join(' · ')
     : 'Within the limit, with margin to spare';
-  const missedLatest = newest && newest.status === 'no_data' && current.build_id !== newest.build_id;
+  const missedLatest =
+    newest !== null && newest.status === 'no_data' && current.build_id !== null && current.build_id !== newest.build_id;
   const task = run?.task;
+  const charted = history.filter((p) => p.max_us !== null).length;
 
   return (
     <main className="panel">
@@ -106,7 +108,7 @@ export function IssuePanel({ api, issueKey, timeZone }: Props) {
               : `${formatCount(req.max_deadline_misses)} ${req.max_deadline_misses === 1 ? 'miss' : 'misses'} allowed`}
           </span>
         </p>
-        <p className="panel-owner subtle">Owner: {req.owner_name ?? 'Not assigned'}</p>
+        <p className="panel-owner subtle">Owner: {ownerText(req)}</p>
       </section>
 
       {/* 2. Margin */}
@@ -150,43 +152,48 @@ export function IssuePanel({ api, issueKey, timeZone }: Props) {
           ) : undefined
         }
       >
-        {task && task.latency_us ? (
-          <dl className="metrics">
-            <div className="metric">
-              <dt>
-                Worst case <InfoTip label="Worst case" text={TIPS.worstCase} />
-              </dt>
-              <dd className="num">{formatUs(task.latency_us.max)}</dd>
-            </div>
-            <div className="metric">
-              <dt>
-                p99 <InfoTip label="p99" text={TIPS.p99} />
-              </dt>
-              <dd className="num">{formatUs(task.latency_us.p99)}</dd>
-            </div>
-            <div className="metric">
-              <dt>
-                Jitter <InfoTip label="Jitter" text={TIPS.jitter} />
-              </dt>
-              <dd className="num">{formatUs(task.jitter_us)}</dd>
-            </div>
-            <div className="metric">
-              <dt>Misses</dt>
-              <dd className="num">
-                {formatCount(task.deadline_misses)}
-                <span className="metric-of subtlest">
-                  {req.max_deadline_misses === 0 ? ' · none allowed' : ` of ${formatCount(req.max_deadline_misses)} allowed`}
-                </span>
-              </dd>
-            </div>
-          </dl>
+        {task ? (
+          <>
+            <dl className="metrics">
+              <div className="metric">
+                <dt>
+                  Worst case <InfoTip label="Worst case" text={TIPS.worstCase} />
+                </dt>
+                <dd className="num">{formatUs(task.latency_us?.max)}</dd>
+              </div>
+              <div className="metric">
+                <dt>
+                  p99 <InfoTip label="p99" text={TIPS.p99} />
+                </dt>
+                <dd className="num">{formatUs(task.latency_us?.p99)}</dd>
+              </div>
+              <div className="metric">
+                <dt>
+                  Jitter <InfoTip label="Jitter" text={TIPS.jitter} />
+                </dt>
+                <dd className="num">{task.latency_us ? formatUs(task.jitter_us) : '–'}</dd>
+              </div>
+              <div className="metric">
+                <dt>Misses</dt>
+                <dd className="num">
+                  {formatCount(task.deadline_misses)}
+                  <span className="metric-of subtlest">
+                    {req.max_deadline_misses === 0 ? ' · none allowed' : ` of ${formatCount(req.max_deadline_misses)} allowed`}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+            {!task.latency_us && (
+              <p className="panel-run-note subtle">{REASON_TEXT.no_samples}, so there are no timing numbers.</p>
+            )}
+          </>
         ) : (
-          <p className="subtle">This task wasn't measured in the latest run.</p>
+          <p className="subtle">No run has measured this task yet.</p>
         )}
       </Section>
 
       {/* 4. History */}
-      <Section title="History" aside={`Worst case, last ${history.length} runs`}>
+      <Section title="History" aside={charted ? `Worst case, ${lastRunsText(charted)}` : undefined}>
         <HistoryChart points={history} limitUs={req.max_latency_us} timeZone={timeZone} />
       </Section>
 
