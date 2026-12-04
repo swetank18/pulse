@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { enableTheme, readHostContext, type HostContext } from './lib/host';
 import { mockApi } from './api/mockApi';
+import { ErrorState } from './components/states';
 import { Gallery } from './preview/Gallery';
 import { Dashboard } from './screens/Dashboard';
 import { IssuePanel } from './screens/IssuePanel';
@@ -42,16 +43,40 @@ function App({ ctx }: { ctx: HostContext }) {
       // In the browser preview, show it at about the width of a Jira project page on a 1280 px screen.
       return ctx.insideForge ? dashboard : <div className="preview-frame preview-frame--project">{dashboard}</div>;
     }
+    case 'unknown':
+      // A module key in the manifest that this build doesn't know.
+      return (
+        <ErrorState
+          text="This PULSE screen isn't available in this version of the app."
+          action="Ask your admin to update the PULSE app."
+        />
+      );
     default:
       return <Gallery />;
   }
 }
 
 async function start() {
-  const ctx = await readHostContext();
+  const root = createRoot(document.getElementById('root')!);
+  let ctx: HostContext;
+  try {
+    ctx = await readHostContext();
+  } catch {
+    root.render(
+      <ErrorState
+        text="PULSE couldn't start in this page."
+        action="Refresh the page. If it keeps happening, ask your admin to check that the PULSE app is installed."
+      />,
+    );
+    return;
+  }
   const previewMode = new URLSearchParams(window.location.search).get('mode') === 'dark' ? 'dark' : 'light';
-  await enableTheme(previewMode);
-  createRoot(document.getElementById('root')!).render(
+  try {
+    await enableTheme(previewMode);
+  } catch {
+    // Keep going: the CSS falls back to the light theme values.
+  }
+  root.render(
     <StrictMode>
       <App ctx={ctx} />
     </StrictMode>,

@@ -1,5 +1,5 @@
 // Step 1 check page: every shared part, fed by the mock data, in light or dark.
-// Only reachable in the browser preview (and as a fallback screen).
+// Only reachable in the browser preview.
 
 import { useEffect, useState } from 'react';
 import { mockApi } from '../api/mockApi';

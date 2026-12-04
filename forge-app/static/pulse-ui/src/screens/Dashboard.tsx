@@ -95,6 +95,15 @@ export function Dashboard({ api, projectKey, siteUrl, timeZone }: Props) {
   const isOldest = selected !== null && builds.length === total && selected.build_id === builds[builds.length - 1]?.build_id;
   const ready = detail !== null && detail.buildId === selectedId ? detail : null;
   const open = (issue: string | null) => (issue ? () => void openIssue(siteUrl, issue) : undefined);
+  // Each requirement is compared with its own closest earlier build with data (contract
+  // section 6), so the builds can differ per row. One shared build goes in the header.
+  const comparedWith = ready ? [...new Set(ready.changes.map((c) => c.compared_with))] : [];
+  const perRowCompare = comparedWith.length > 1;
+  const changesAside = perRowCompare
+    ? 'vs each one’s previous build'
+    : comparedWith.length === 1
+      ? `vs build ${comparedWith[0]}`
+      : undefined;
 
   return (
     <main className="dash">
@@ -112,7 +121,7 @@ export function Dashboard({ api, projectKey, siteUrl, timeZone }: Props) {
 
       {builds.length === 0 ? (
         <p className="subtle dash-empty">
-          No builds yet. Results show up here once PULSE receives its first test run.
+          No runs yet. Demo data loads when PULSE is installed, and real results appear after the first test run.
         </p>
       ) : (
         <div className="dash-grid">
@@ -130,9 +139,10 @@ export function Dashboard({ api, projectKey, siteUrl, timeZone }: Props) {
                   >
                     <span className="mono build-id">{b.build_id}</span>
                     <span className="subtle build-date">{formatShortDate(b.started_at, timeZone)}</span>
-                    <span className="build-counts" aria-label={countsLabel(b)}>
+                    <span className="visually-hidden">{countsLabel(b)}</span>
+                    <span className="build-counts" aria-hidden="true">
                       {ORDER.filter((s) => b.counts[s] > 0).map((s) => (
-                        <span key={s} className={`build-count status-${s}`} aria-hidden="true">
+                        <span key={s} className={`build-count status-${s}`}>
                           <StatusIcon status={s} size={12} />
                           {formatCount(b.counts[s])}
                         </span>
@@ -200,7 +210,7 @@ export function Dashboard({ api, projectKey, siteUrl, timeZone }: Props) {
                         <button type="button" className="dash-row" onClick={open(r.jira_issue)} disabled={!r.jira_issue}>
                           <span className="dash-row-main">
                             <span className="dash-row-title">{r.title}</span>
-                            <span className="dash-row-sub">
+                            <span className="dash-row-sub" title={reasonsText(r.reasons) || undefined}>
                               <span className="mono">{r.req_id}</span> · {reasonsText(r.reasons) || 'Within the limit'}
                             </span>
                           </span>
@@ -219,10 +229,7 @@ export function Dashboard({ api, projectKey, siteUrl, timeZone }: Props) {
             </Section>
 
             {/* 4. What changed */}
-            <Section
-              title="What changed"
-              aside={ready && ready.changes[0] ? `vs build ${ready.changes[0].compared_with}` : undefined}
-            >
+            <Section title="What changed" aside={changesAside}>
               {!ready ? (
                 <LoadingState text="Loading changes…" />
               ) : ready.changes.length === 0 ? (
@@ -242,7 +249,15 @@ export function Dashboard({ api, projectKey, siteUrl, timeZone }: Props) {
                         </span>
                         <span className="dash-row-main">
                           <span className="dash-row-title">{c.title}</span>
-                          <span className="dash-row-sub mono">{c.req_id}</span>
+                          <span className="dash-row-sub">
+                            <span className="mono">{c.req_id}</span>
+                            {perRowCompare && (
+                              <>
+                                {' '}
+                                · vs <span className="mono">{c.compared_with}</span>
+                              </>
+                            )}
+                          </span>
                         </span>
                         <span className="change-flow">
                           <StatusChip status={c.from} size="small" />

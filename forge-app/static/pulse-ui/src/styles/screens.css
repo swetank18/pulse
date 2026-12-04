@@ -339,6 +339,7 @@
 }
 
 .build-row {
+  position: relative;
   display: grid;
   grid-template-columns: 64px 48px 1fr auto;
   align-items: center;

@@ -2,7 +2,7 @@
 // @forge/bridge throws as soon as it is imported outside Forge, so it is only
 // ever loaded with a dynamic import after insideForge() says yes.
 
-export type Screen = 'gallery' | 'panel' | 'table' | 'dashboard';
+export type Screen = 'gallery' | 'panel' | 'table' | 'dashboard' | 'unknown';
 
 export interface HostContext {
   screen: Screen;
@@ -47,7 +47,7 @@ export async function readHostContext(): Promise<HostContext> {
       project?: { key?: string };
     };
     return {
-      screen: SCREEN_BY_MODULE[ctx.moduleKey] ?? 'gallery',
+      screen: SCREEN_BY_MODULE[ctx.moduleKey] ?? 'unknown',
       insideForge: true,
       issueKey: extension.issue?.key ?? null,
       projectKey: extension.project?.key ?? null,
