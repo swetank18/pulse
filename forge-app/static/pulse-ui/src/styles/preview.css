@@ -84,3 +84,7 @@
   border: 1px dashed var(--ds-border, #0b120e24);
   border-radius: var(--pulse-radius);
 }
+
+.preview-frame--page {
+  max-width: 800px;
+}

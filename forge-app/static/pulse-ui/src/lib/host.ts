@@ -55,7 +55,7 @@ export async function readHostContext(): Promise<HostContext> {
       siteUrl: ctx.siteUrl ?? null,
     };
   }
-  // Browser preview: ?screen=panel&issue=PULSE-1 etc.
+  // Browser preview: ?screen=panel&issue=PULSE-1&site=https://your-site.atlassian.net etc.
   const params = new URLSearchParams(window.location.search);
   const screen = (params.get('screen') as Screen | null) ?? 'gallery';
   return {
@@ -64,6 +64,20 @@ export async function readHostContext(): Promise<HostContext> {
     issueKey: params.get('issue') ?? 'PULSE-1',
     projectKey: params.get('project') ?? 'PULSE',
     timeZone: undefined,
-    siteUrl: null,
+    siteUrl: params.get('site'),
   };
+}
+
+/**
+ * Opens a Jira work item in a new tab. Inside Forge, plain links don't leave the
+ * iframe, so this goes through the bridge router. In the preview it needs ?site=.
+ */
+export async function openIssue(siteUrl: string | null, issueKey: string): Promise<void> {
+  const path = `/browse/${encodeURIComponent(issueKey)}`;
+  if (insideForge()) {
+    const { router } = await import('@forge/bridge');
+    await router.open(siteUrl ? `${siteUrl}${path}` : path);
+    return;
+  }
+  if (siteUrl) window.open(`${siteUrl}${path}`, '_blank', 'noopener');
 }

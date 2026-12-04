@@ -174,6 +174,120 @@
   color: var(--ds-icon-warning, #e06c00);
 }
 
+/* ---------- Confluence requirements table ---------- */
+.reqtable {
+  display: grid;
+  gap: var(--ds-space-250, 20px);
+  padding: var(--ds-space-200, 16px) var(--ds-space-100, 8px) var(--ds-space-200, 16px);
+}
+
+.reqtable-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-space-200, 16px);
+}
+
+.reqtable-title {
+  margin-bottom: var(--ds-space-050, 4px);
+  font: var(--ds-font-heading-small, normal 653 16px/20px ui-sans-serif, sans-serif);
+}
+
+.reqtable-empty {
+  padding: var(--ds-space-200, 16px) 0;
+}
+
+.reqtable-scroll {
+  overflow-x: auto;
+}
+
+.reqtable-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.reqtable-table th {
+  padding: var(--ds-space-100, 8px) var(--ds-space-150, 12px);
+  border-bottom: 2px solid var(--ds-border, #0b120e24);
+  color: var(--ds-text-subtle, #505258);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+  font-weight: var(--ds-font-weight-semibold, 590);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.reqtable-table td {
+  padding: var(--ds-space-150, 12px);
+  border-bottom: 1px solid var(--ds-border, #0b120e24);
+  vertical-align: middle;
+}
+
+.reqtable-table .num-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.reqtable-table tr.is-linked {
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.reqtable-table tr.is-linked:hover {
+  background: var(--ds-background-neutral-subtle-hovered, #0515240f);
+}
+
+.reqtable-id {
+  color: var(--ds-text-subtle, #505258);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.reqtable-name {
+  display: block;
+  font-weight: var(--ds-font-weight-semibold, 590);
+}
+
+.reqtable-issue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-050, 4px);
+  margin-top: var(--ds-space-025, 2px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-link, #1868db);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+  cursor: pointer;
+}
+
+.reqtable-issue:hover {
+  text-decoration: underline;
+}
+
+.reqtable-issue--none {
+  color: var(--ds-text-subtlest, #6b6e76);
+  cursor: default;
+}
+
+.reqtable-issue--none:hover {
+  text-decoration: none;
+}
+
+.reqtable-none {
+  padding: var(--ds-space-300, 24px) var(--ds-space-150, 12px);
+  text-align: center;
+}
+
+.reqtable-hint {
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+}
+
+@media (max-width: 640px) {
+  .reqtable-table .owner-col {
+    display: none;
+  }
+}
+
 @media (max-width: 520px) {
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
