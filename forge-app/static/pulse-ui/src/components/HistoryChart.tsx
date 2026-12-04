@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { HistoryPoint } from '../api/pulseApi';
 import { formatDateTime, formatTarget, formatUs } from '../lib/format';
-import { STATUS_WORD } from '../lib/words';
+import { STATUS_WORD, lastRunsText } from '../lib/words';
 import { StatusChip } from './StatusChip';
 
 interface Props {
@@ -45,15 +45,22 @@ export function HistoryChart({ points, limitUs, timeZone }: Props) {
   const plotH = H - PAD.top - PAD.bottom;
   const x = (i: number) => PAD.left + (measured.length <= 1 ? plotW / 2 : (i / (measured.length - 1)) * plotW);
   const y = (us: number) => PAD.top + plotH - (us / yMax) * plotH;
+  const tickY = PAD.top + plotH + 18;
 
-  const summary = measured.length
-    ? `Worst case latency for the last ${measured.length} runs, from ${formatUs(measured[0].max_us)} to ${formatUs(
-        measured[measured.length - 1].max_us,
-      )}. Limit ${formatUs(limitUs)}. Use the left and right arrow keys to read each run.`
-    : 'No measured runs yet.';
+  if (!measured.length) {
+    return (
+      <p className="history-empty subtle">No timing numbers yet. Points appear after a run measures this task.</p>
+    );
+  }
+
+  const summary =
+    measured.length === 1
+      ? `Worst case latency for the last run: ${formatUs(measured[0].max_us)}. Limit ${formatUs(limitUs)}.`
+      : `Worst case latency for the ${lastRunsText(measured.length)}, from ${formatUs(measured[0].max_us)} to ${formatUs(
+          measured[measured.length - 1].max_us,
+        )}. Limit ${formatUs(limitUs)}. Use the left and right arrow keys to read each run.`;
 
   const onKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
-    if (!measured.length) return;
     const last = measured.length - 1;
     let next: number;
     if (e.key === 'ArrowLeft') next = pinned === null ? last : Math.max(0, pinned - 1);
@@ -109,11 +116,11 @@ export function HistoryChart({ points, limitUs, timeZone }: Props) {
             <circle className="history-dot" cx={x(i)} cy={y(p.max_us)} r={active === i ? 7.5 : 5.5}>
               <title>{`Build ${p.build_id} · ${formatTarget(p.target)} · ${formatUs(p.max_us)} · ${STATUS_WORD[p.status]}`}</title>
             </circle>
-            <text className="history-tick" x={x(i)} y={H - 12} textAnchor="middle">
+            <text className="history-tick" x={x(i)} y={tickY} textAnchor="middle">
               {p.build_id.slice(0, 5)}
             </text>
             {!p.target.startsWith('qemu') && (
-              <text className="history-tick history-tick--target" x={x(i)} y={H} textAnchor="middle">
+              <text className="history-tick history-tick--target" x={x(i)} y={tickY + 13} textAnchor="middle">
                 {formatTarget(p.target)}
               </text>
             )}
