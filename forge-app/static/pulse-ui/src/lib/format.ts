@@ -12,9 +12,14 @@ export function formatUs(us: number | null | undefined): string {
   return `${rounded.toFixed(decimals)} ms`;
 }
 
-/** Share of the limit used, as a whole percent. */
+/**
+ * Share of the limit used, as a whole percent. Rounded so the number never crosses a
+ * line the status has not crossed: up to the limit it rounds down (1599 of 2000 shows
+ * 79%, below the 80% where "at risk" starts), above it rounds up (2001 shows 101%).
+ */
 export function percentOf(valueUs: number, limitUs: number): number {
-  return Math.round((valueUs / limitUs) * 100);
+  const exact = (valueUs * 100) / limitUs;
+  return valueUs > limitUs ? Math.ceil(exact) : Math.floor(exact);
 }
 
 /** Latency where "at risk" begins (contract: max * 100 >= limit * (100 - margin)). */
@@ -35,7 +40,7 @@ export function formatDateTime(iso: string, timeZone?: string): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
     timeZone,
   }).formatToParts(date);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';

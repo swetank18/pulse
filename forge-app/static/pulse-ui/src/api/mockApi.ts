@@ -85,7 +85,7 @@ function currentStatus(req: Requirement): { current: CurrentStatus; build: Fixtu
 function latestRunOf(build: FixtureBuild, taskId: string): RunSummary | null {
   const runs = runsOfBuild(build)
     .filter((run) => run.tasks.some((t) => t.task_id === taskId))
-    .sort((a, b) => (a.started_at < b.started_at ? 1 : -1));
+    .sort((a, b) => byTime(b, a));
   const run = runs[0];
   if (!run) return null;
   const task = run.tasks.find((t) => t.task_id === taskId)!;
@@ -97,6 +97,11 @@ function latestRunOf(build: FixtureBuild, taskId: string): RunSummary | null {
     started_at: run.started_at,
     task,
   };
+}
+
+/** Oldest first. Compares instants, so timestamps with different offsets sort correctly. */
+function byTime(a: { started_at: string }, b: { started_at: string }): number {
+  return Date.parse(a.started_at) - Date.parse(b.started_at);
 }
 
 function delay<T>(value: T): Promise<T> {
@@ -116,7 +121,7 @@ export const mockApi: PulseApi = {
       current,
       latest_run,
       anomalies: run ? run.anomalies.filter((a) => a.task_id === requirement.task_id) : [],
-      latest_build: newest ? { build_id: newest.build_id, status: newest.verdicts[reqId].status } : null,
+      latest_build: newest ? { build_id: newest.build_id, status: newest.verdicts[reqId]?.status ?? 'no_data' } : null,
     };
     return delay(result);
   },
@@ -125,7 +130,7 @@ export const mockApi: PulseApi = {
     const requirement = requirementOrThrow(reqId);
     const points: HistoryPoint[] = data.runs
       .filter((run) => run.tasks.some((t) => t.task_id === requirement.task_id))
-      .sort((a, b) => (a.started_at < b.started_at ? -1 : 1))
+      .sort(byTime)
       .map((run) => {
         const task = run.tasks.find((t) => t.task_id === requirement.task_id)!;
         const verdict = data.run_verdicts.find((v) => v.req_id === reqId && v.run_id === run.run_id);
@@ -159,7 +164,7 @@ export const mockApi: PulseApi = {
   },
 
   async listRuns(limit) {
-    const newestFirst = [...data.runs].sort((a, b) => (a.started_at < b.started_at ? 1 : -1));
+    const newestFirst = [...data.runs].sort((a, b) => byTime(b, a));
     return delay(newestFirst.slice(0, limit));
   },
 

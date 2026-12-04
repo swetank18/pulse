@@ -152,6 +152,10 @@
   font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
 }
 
+.panel-run-note {
+  margin-top: var(--ds-space-150, 12px);
+}
+
 .panel-foot {
   display: flex;
   flex-wrap: wrap;

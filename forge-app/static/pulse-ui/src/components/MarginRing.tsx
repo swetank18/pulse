@@ -32,7 +32,7 @@ export function MarginRing({ valueUs, limitUs, marginPct, status, size = 168 }: 
 
   const label =
     valueUs === null
-      ? `No measurement. Limit ${formatUs(limitUs)}.`
+      ? `No worst case measured. Limit ${formatUs(limitUs)}. ${STATUS_WORD[status]}.`
       : `Worst case ${formatUs(valueUs)} is ${pct}% of the ${formatUs(limitUs)} limit. ${STATUS_WORD[status]}.`;
 
   return (
@@ -75,7 +75,7 @@ export function MarginRing({ valueUs, limitUs, marginPct, status, size = 168 }: 
         {pct === null ? '–' : `${pct}%`}
       </text>
       <text className="ring-caption" x={c} y={c + 22} textAnchor="middle">
-        {pct === null ? 'no data' : 'of limit'}
+        {pct === null ? (status === 'no_data' ? 'no data' : 'no timing') : 'of limit'}
       </text>
     </svg>
   );
