@@ -282,6 +282,264 @@
   font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
 }
 
+/* ---------- project dashboard ---------- */
+/* The project page uses Forge's blank layout, so the page sets its own margins
+   (matching the 24 px edge of Jira's project tabs). */
+.dash {
+  display: grid;
+  gap: var(--ds-space-200, 16px);
+  padding: var(--ds-space-250, 20px) var(--ds-space-300, 24px) var(--ds-space-400, 32px);
+}
+
+.dash-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-space-200, 16px);
+}
+
+.dash-title {
+  margin-bottom: var(--ds-space-050, 4px);
+  font: var(--ds-font-heading-medium, normal 653 20px/24px ui-sans-serif, sans-serif);
+}
+
+.dash-empty {
+  padding: var(--ds-space-300, 24px) 0;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr);
+  gap: var(--ds-space-400, 32px);
+  align-items: start;
+}
+
+.dash-grid .block,
+.dash-detail .block {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+.dash-detail {
+  display: grid;
+  gap: var(--ds-space-300, 24px);
+}
+
+.build-list {
+  display: grid;
+  gap: var(--ds-space-025, 2px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-row {
+  display: grid;
+  grid-template-columns: 64px 48px 1fr auto;
+  align-items: center;
+  gap: var(--ds-space-100, 8px);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--ds-space-075, 6px) var(--ds-space-100, 8px);
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: var(--ds-radius-small, 4px);
+  background: none;
+  color: var(--ds-text, #292a2e);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.build-row:hover {
+  background: var(--ds-background-neutral-subtle-hovered, #0515240f);
+}
+
+.build-row.is-selected {
+  border-left-color: var(--ds-border-selected, #1868db);
+  background: var(--ds-background-selected, #e9f2fe);
+}
+
+.build-id {
+  font-size: 12px;
+}
+
+.build-date {
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+}
+
+.build-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-100, 8px);
+}
+
+.build-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ds-text, #292a2e);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.build-count svg {
+  color: var(--status-icon);
+}
+
+.marker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-050, 4px);
+  padding: 1px var(--ds-space-075, 6px);
+  border-radius: var(--ds-radius-small, 4px);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+  font-weight: var(--ds-font-weight-semibold, 590);
+  white-space: nowrap;
+}
+
+.marker--worse {
+  background: var(--ds-background-danger, #ffeceb);
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+.marker--better {
+  background: var(--ds-background-success, #dcfff1);
+  color: var(--ds-text-success, #4c6b1f);
+}
+
+.build-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-150, 12px);
+  margin-top: var(--ds-space-150, 12px);
+}
+
+.latest-tag {
+  margin-left: var(--ds-space-100, 8px);
+  padding: 1px var(--ds-space-075, 6px);
+  border-radius: var(--ds-radius-small, 4px);
+  background: var(--ds-background-information, #e9f2fe);
+  color: var(--ds-text-information, #1558bc);
+  font-weight: var(--ds-font-weight-semibold, 590);
+}
+
+.dash-hint {
+  margin-top: var(--ds-space-150, 12px);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+}
+
+.dash-list {
+  display: grid;
+  gap: var(--ds-space-050, 4px);
+  margin: var(--ds-space-150, 12px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 64px;
+  align-items: center;
+  gap: var(--ds-space-150, 12px);
+  width: 100%;
+  padding: var(--ds-space-100, 8px) var(--ds-space-150, 12px);
+  border: 1px solid var(--ds-border, #0b120e24);
+  border-radius: var(--ds-radius-medium, 6px);
+  background: var(--ds-surface, #ffffff);
+  color: var(--ds-text, #292a2e);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.dash-row:hover:not(:disabled) {
+  background: var(--ds-surface-hovered, #f0f1f2);
+}
+
+.dash-row:disabled {
+  cursor: default;
+}
+
+.dash-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dash-row-title {
+  overflow: hidden;
+  font-weight: var(--ds-font-weight-semibold, 590);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-row-sub {
+  overflow: hidden;
+  color: var(--ds-text-subtlest, #6b6e76);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-row-sub.mono,
+.dash-row-sub .mono {
+  font-family: var(--ds-font-family-code, ui-monospace, monospace);
+}
+
+.dash-row-issue {
+  justify-self: end;
+  color: var(--ds-link, #1868db);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+  white-space: nowrap;
+}
+
+.dash-row:disabled .dash-row-issue {
+  color: var(--ds-text-subtlest, #6b6e76);
+}
+
+.change-row {
+  grid-template-columns: 64px minmax(0, 1fr) auto 56px;
+}
+
+.change-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-050, 4px);
+  font: var(--ds-font-body-small, normal 400 12px/16px ui-sans-serif, sans-serif);
+  font-weight: var(--ds-font-weight-semibold, 590);
+}
+
+.change-dir--worse {
+  color: var(--ds-text-danger, #ae2e24);
+}
+
+.change-dir--better {
+  color: var(--ds-text-success, #4c6b1f);
+}
+
+.change-flow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ds-space-075, 6px);
+  color: var(--ds-text-subtlest, #6b6e76);
+}
+
+.dash-none {
+  padding: var(--ds-space-150, 12px) 0;
+}
+
+@media (max-width: 860px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 640px) {
   .reqtable-table .owner-col {
     display: none;

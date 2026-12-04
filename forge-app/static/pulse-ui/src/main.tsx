@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { enableTheme, readHostContext, type HostContext } from './lib/host';
 import { mockApi } from './api/mockApi';
 import { Gallery } from './preview/Gallery';
+import { Dashboard } from './screens/Dashboard';
 import { IssuePanel } from './screens/IssuePanel';
 import { RequirementsTable } from './screens/RequirementsTable';
 import './styles/base.css';
@@ -29,9 +30,18 @@ function App({ ctx }: { ctx: HostContext }) {
       // In the browser preview, show it at about the width of a Confluence page.
       return ctx.insideForge ? table : <div className="preview-frame preview-frame--page">{table}</div>;
     }
-    case 'dashboard':
-      // Built in step 4 (UI-BUILD section 7).
-      return <p className="placeholder subtle">This PULSE screen is being built.</p>;
+    case 'dashboard': {
+      const dashboard = (
+        <Dashboard
+          api={mockApi}
+          projectKey={ctx.projectKey ?? 'PULSE'}
+          siteUrl={ctx.siteUrl}
+          timeZone={ctx.timeZone}
+        />
+      );
+      // In the browser preview, show it at about the width of a Jira project page on a 1280 px screen.
+      return ctx.insideForge ? dashboard : <div className="preview-frame preview-frame--project">{dashboard}</div>;
+    }
     default:
       return <Gallery />;
   }

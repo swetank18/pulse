@@ -82,6 +82,20 @@ export const IconArrowRight = (p: IconProps) => (
   </Svg>
 );
 
+export const IconTrendDown = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7l6 6 4-4 6 6" />
+    <path d="M14 15h6V9" />
+  </Svg>
+);
+
+export const IconTrendUp = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 17l6-6 4 4 6-6" />
+    <path d="M14 9h6v6" />
+  </Svg>
+);
+
 export function StatusIcon({ status, size }: { status: Status; size?: number }) {
   switch (status) {
     case 'pass':
