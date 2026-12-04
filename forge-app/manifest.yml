@@ -5,6 +5,23 @@
 # real id (the CLI rewrites this line).
 
 modules:
+  jira:issuePanel:
+    - key: pulse-issue-panel
+      resource: pulse-ui
+      title: PULSE timing
+      icon: resource:pulse-ui;pulse-icon.svg
+  jira:projectPage:
+    - key: pulse-dashboard
+      resource: pulse-ui
+      title: PULSE timing
+      icon: resource:pulse-ui;pulse-icon.svg
+      layout: blank   # the page draws its own title; without this Jira shows a second one
+  macro:
+    - key: pulse-requirements
+      resource: pulse-ui
+      title: PULSE timing requirements
+      description: Live timing status of each requirement, worst first.
+      icon: resource:pulse-ui;pulse-icon.svg
   webtrigger:
     - key: pulse-ingest
       function: ingest
@@ -14,6 +31,12 @@ modules:
   function:
     - key: ingest
       handler: backend/index.ingest
+
+resources:
+  - key: pulse-ui
+    path: static/pulse-ui/build   # run `npm run build` in static/pulse-ui before forge deploy
+    tunnel:
+      port: 3000
 
 app:
   id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
