@@ -17,6 +17,7 @@ export function makeHandler() {
   };
   return {
     state,
+    baseline() { return run(buildConfig([]), 400, 'base').lat; },
     reset() { game.reset(); return state(); },
     preview,
     ship,

@@ -13,10 +13,11 @@
     <div class="brand"><span class="logo"><i></i></span><b>PULSE</b><span class="sep">/</span><span class="par">PARALLEL</span></div>
     <div id="beads" aria-label="Sprints"></div>
     <div class="top-r">
+      <button id="btn-rules" class="pill-btn ghost" title="Every timing rule PULSE watches">Every rule</button>
       <button id="btn-stress" class="pill-btn ghost" title="Break it with qnx-load">Break it</button>
       <button id="btn-chip" class="pill-btn ghost" title="Inside the chip (C)">Inside the chip</button>
       <button id="btn-sources" class="pill-btn ghost">Sources</button>
-      <button id="btn-story" class="pill-btn"><span class="rec"></span>Take the tour · 2:00</button>
+      <button id="btn-story" class="pill-btn"><span class="rec"></span>Take the tour · 2:20</button>
     </div>
   </header>
 
@@ -39,6 +40,12 @@
   </main>
 
   <footer id="dock">
+    <div id="pipe" aria-label="Live pipeline">
+      <span class="pp"><i class="live"></i>QNX target (sim) <em id="pp-qnx">starting…</em></span><u>→</u>
+      <span class="pp">pulse-core evidence <em id="pp-ev">run-0000.json</em></span><u>→</u>
+      <span class="pp">collector: drift · tail · trace <em id="pp-col">—</em></span><u>→</u>
+      <span class="pp">Jira <em id="pp-jira">—</em></span>
+    </div>
     <section class="panel" id="p-board">
       <div class="p-head"><span class="beat" id="board-beat">[01]</span><h3 id="board-title">Sprint 1 · pick a story</h3></div>
       <div id="cards"></div>
@@ -51,7 +58,8 @@
       <div class="tab" id="t-evidence"><div class="empty">Ship a build to get its evidence file.</div></div>
     </section>
     <section class="panel" id="p-chip">
-      <div class="p-head"><span class="beat">CPU</span><h3>Inside the chip <small>one camera frame on the QNX scheduler</small></h3>
+      <div class="p-head"><span class="beat">CPU</span><h3 id="chip-h">Inside the chip <small>one camera frame on the QNX scheduler</small></h3>
+        <div class="seg" id="chip-view"><button data-v="timeline" class="on">Timeline</button><button data-v="runs">Runs</button><button data-v="trend">Trend</button></div>
         <div class="seg" id="chip-side"><button data-s="L">A · CI</button><button data-s="R" class="on">B · PULSE</button></div>
         <button class="icon" id="chip-max" title="Full screen (C)">⤢</button></div>
       <canvas id="tl"></canvas>
@@ -70,7 +78,7 @@
         <li><b>[02]</b>Company A runs 200 pass/fail tests. Company B also runs PULSE.</li>
         <li><b>[03]</b>Watch both cars meet a pedestrian. Every 1 ms late = 1.7 cm further.</li>
       </ol>
-      <div class="t-cta"><button id="go-play" class="big">Play the six sprints</button><button id="go-story" class="big ghost"><span class="rec"></span>Take the 2-minute tour</button></div>
+      <div class="t-cta"><button id="go-play" class="big">Play the six sprints</button><button id="go-story" class="big ghost"><span class="rec"></span>Take the guided tour</button></div>
     </div>
   </div>
 
@@ -87,6 +95,14 @@
     </div>
   </div>
 
+  <div id="rules" class="overlay drawer">
+    <div class="d-inner wide">
+      <div class="d-head"><h3>Every rule <small>PULSE watches every timing rule, not just brakes. Twelve builds each, same PULSE method (Heartwood's model).</small></h3><button class="icon" data-close>✕</button></div>
+      <div class="r-key"><b class="b-pass"></b>on track <b class="b-risk"></b>at risk / drifting <b class="b-fail"></b>missed a deadline</div>
+      <div id="rules-list"></div>
+    </div>
+  </div>
+
   <div id="sources" class="overlay drawer">
     <div class="d-inner">
       <div class="d-head"><h3>Sources &amp; honesty</h3><button class="icon" data-close>✕</button></div>
@@ -97,7 +113,12 @@
           <li><a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_Thread_scheduling.html" target="_blank" rel="noopener">QNX 8.0 · Thread scheduling (priorities, preemption, FIFO)</a></li>
           <li><a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_Priority_inheritance_mutexes.html" target="_blank" rel="noopener">QNX 8.0 · Priority inheritance and mutexes</a></li>
           <li><a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.ide.userguide/topic/sysprof_ov.html" target="_blank" rel="noopener">QNX Momentics · System Profiler (the "inside the chip" view)</a></li>
-          <li><a href="https://www.euroncap.com/en/for-engineers/protocols/" target="_blank" rel="noopener">Euro NCAP AEB pedestrian protocols (test speeds up to 60 km/h)</a></li>
+          <li><a href="https://www.euroncap.com/en/for-engineers/protocols/" target="_blank" rel="noopener">Euro NCAP AEB pedestrian protocols (test speeds up to 60 km/h)</a> · US FMVSS No. 127 (NHTSA, 2024) requires AEB in new light vehicles from September 2029, tested up to 100 km/h (2.78 cm per ms)</li>
+          <li>Other rules: ISO 13855 guard distance, K = 2 mm/ms (<a href="https://www.pilz.com/en-INT/support/law-standards-norms/iso-standards/efficiency-guards/safety-distance" target="_blank" rel="noopener">Pilz</a>) · airbag full inflation ≈30 ms (SAE 2004-01-1633) · 1 kHz robot loops in <a href="https://control.ros.org/rolling/doc/ros2_control/controller_manager/doc/userdoc.html" target="_blank" rel="noopener">ros2_control</a> · <a href="https://sqrl.cas.mcmaster.ca/_SQRLDocuments/PACEMAKER.pdf" target="_blank" rel="noopener">PACEMAKER system specification</a></li>
+          <li><b>Trend detector:</b> robust baseline (median and MAD) plus CUSUM on the 99th percentile, the change-point family MongoDB uses for CI performance (<a href="https://arxiv.org/abs/2003.00584v1" target="_blank" rel="noopener">Daly et al., ICPE 2020</a>)</li>
+          <li><b>Tail estimate:</b> Gumbel (extreme value) fit, after <a href="https://personals.ac.upc.edu/equinone/docs/2012/ecrts_2012.pdf" target="_blank" rel="noopener">Cucu-Grosjean et al., ECRTS 2012</a>. An estimate, not a proof: that is why PULSE also runs 1,000+ runs and stress tests.</li>
+          <li><a href="https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/t/tracelogger.html" target="_blank" rel="noopener">QNX tracelogger</a> and kernel event tracing (the priority-inversion check). QEMU timing is not real-time accurate, so absolute numbers come from a Raspberry Pi 5.</li>
+          <li><a href="https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent/" target="_blank" rel="noopener">Forge Rovo agent</a> · <a href="https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/" target="_blank" rel="noopener">Forge MCP server</a> · Teamwork Graph links (owner, Jira, Confluence, evidence). Owners are example people.</li>
           <li><a href="https://www.cs.cornell.edu/courses/cs614/1999sp/papers/pathfinder.html" target="_blank" rel="noopener">What really happened on Mars Pathfinder (a famous priority inversion)</a></li>
           <li><a href="https://developer.atlassian.com/platform/forge/" target="_blank" rel="noopener">Atlassian Forge</a> · <a href="https://www.atlassian.com/software/rovo" target="_blank" rel="noopener">Rovo</a> · <a href="https://modelcontextprotocol.io/" target="_blank" rel="noopener">Model Context Protocol</a></li>
         </ul>

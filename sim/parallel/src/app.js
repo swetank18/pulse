@@ -4,6 +4,8 @@ import { drawTimeline } from './timeline.js';
 import { makeHandler } from './engine.js';
 import { SPRINTS, CI_RUNS } from './game.js';
 import { CARDS, DEADLINE, FIELD_RUNS, LOADS, STORY_PICKS, stopGap } from './model.js';
+import { drawDust, drawTrend, cusum } from './views.js';
+import { REQS, BUILDS, history as ruleHistory, ringFromEvidence } from './rules.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -11,7 +13,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const f1 = (x) => (x >= 999 ? '∞' : x.toFixed(1));
 const cm = (m) => Math.round(Math.abs(m) * 100);
 const SIDES = ['L', 'R'];
-const TOUR_LEN = 120; // seconds
+const TOUR_LEN = 140; // seconds (measured ~2:19)
+const OWNER = REQS[0].owner; // the braking rule's owner (Teamwork Graph)
 
 /* ------------------------------------------------------------------ simulation engine (Web Worker, inline fallback) */
 const engine = (() => {
@@ -32,7 +35,7 @@ const engine = (() => {
 
 const W = { L: new World($('#cvL'), { tint: '#7cc7ff', seed: 7 }), R: new World($('#cvR'), { tint: '#4ff0d2', seed: 7 }) };
 const ui = { st: { sprint: 0, remaining: CARDS.map((c) => c.id), score: { L: { value: 0, fails: 0, runs: 0, rollbacks: 0 }, R: { value: 0, fails: 0, runs: 0, rollbacks: 0, catches: 0, fixDays: 0 } }, left: [], right: [] },
-  hist: [], sel: null, selTok: 0, busy: false, tour: false, chipSide: 'R', chip: { L: null, R: null }, reveal: { L: 1, R: 1 }, drive: { L: null, R: null } };
+  hist: [], sel: null, selTok: 0, chipView: 'timeline', lastP: null, base: null, busy: false, tour: false, chipSide: 'R', chip: { L: null, R: null }, reveal: { L: 1, R: 1 }, drive: { L: null, R: null } };
 const done = () => ui.st.sprint >= SPRINTS;
 const card = (id) => CARDS.find((c) => c.id === id);
 
@@ -88,7 +91,7 @@ async function select(id, pre) {
   term([['c', `> pulse.run_suite --build sprint-${ui.st.sprint + 1} --story ${c.key} --runs 1000`]], { clear: true });
   const p = await (pre || engine.call('preview', id));
   if (tok !== ui.selTok) return p;
-  const N = p.chk.normal, S = p.chk.stress;
+  ui.lastP = p; const N = p.chk.normal, S = p.chk.stress;
   const lines = [['o', `  1,000 runs · p50 ${f1(N.p50)} ms · p99 ${f1(N.p99)} ms · worst ${f1(N.worst)} ms · ${N.misses} missed`],
     ['c', '> qnx-load --burst 4ms/40ms --prio 52   # stress'], ['o', `  1,000 runs under load · worst ${f1(S.worst)} ms · ${S.misses} missed`],
     ['c', '> pulse.check_drift --baseline sprint-1'], ['o', `  tail estimate ≈${N.tail.perThousand.toFixed(2)} misses / 1,000`]];
@@ -106,6 +109,7 @@ function renderCheck(p) {
   const { card: c, chk, fixChk } = p;
   let html = `<div class="story-line"><span class="k">${c.key}</span><b>${c.title}</b></div>
     <div class="ac">Acceptance: <code>brake within ${DEADLINE} ms of the camera frame (REQ-AEB-001)</code></div>
+    <div class="links" title="Teamwork Graph links PULSE writes"><span><small>Rule</small>REQ-AEB-001</span><i></i><span><small>Owner</small>${OWNER}</span><i></i><span><small>Confluence</small>AEB timing spec</span><i></i><span><small>Evidence</small>run-${String(ui.st.sprint + 1).padStart(4, '0')}-pulse.json</span></div>
     <span class="verdict ${chk.v}">${VLABEL[chk.v]}</span>${nums(chk)}`;
   if (chk.reasons.length) html += `<ul class="reasons ${chk.v}">${chk.reasons.map((r) => `<li>${r}</li>`).join('')}</ul>`;
   else html += '<div class="ac">No deadline misses, no drift, no lock trouble. Safe to merge.</div>';
@@ -133,37 +137,65 @@ function renderRovo(p) {
     : `<p><b>${c.key} is ${chk.v === 'risk' ? 'at risk' : 'going to miss'}.</b> ${chk.reasons[0]}.</p>`;
   const why = say[c.id] ? `<p>${say[c.id]}</p>` : '';
   const fix = chk.v !== 'pass' && c.fix ? `<p>Suggested fix: <b>${c.fix.title}</b>. PULSE re-ran it: ${VLABEL[fixChk.v].toLowerCase()}, worst ${f1(fixChk.normal.worst)} ms.</p>` : '';
-  $('#t-rovo').innerHTML = `<div class="rovo"><span class="av"></span><div>${intro}${why}${fix}<p style="color:var(--dim);font-size:11.5px">Rovo reads PULSE's evidence and the linked Jira story. It explains; it never changes code by itself.</p></div></div>`;
+  $('#t-rovo').innerHTML = `<div class="rovo"><span class="av"></span><div>${intro}${why}${fix}<p style="color:var(--dim);font-size:11.5px">Rovo reads PULSE's evidence and the linked Jira story. It explains; it never changes code by itself.</p></div></div>${askBox()}`;
 }
+const QS = [['ship', 'Can we ship this?'], ['why', 'Why this verdict?'], ['changed', 'What changed since last sprint?'], ['worse', 'Which rules got worse?']];
+function askBox() { return `<div class="ask"><div class="chips">${QS.map(([k, q]) => `<button data-q="${k}">${q}</button>`).join('')}</div><div class="answer" id="answer"></div></div>`; }
+$('#t-rovo').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b && !ui.tour) ask(b.dataset.q); });
+const ANSWERS = {
+  ship() { const p = ui.lastP; if (!p) return 'Pick a story first. I answer from PULSE\'s evidence.';
+    if (p.chk.v === 'pass') return `<b style="color:var(--teal)">Yes.</b> ${p.card.key} passed 1,000 runs and 1,000 under load, with no drift. Slowest run ${f1(p.chk.normal.worst)} ms.`;
+    return `<b style="color:var(--amber)">Not as is.</b> ${p.chk.reasons[0]}.${p.card.fix ? ` Take the fix, <b>${p.card.fix.title}</b>: PULSE re-ran it and the slowest run drops to ${f1(p.fixChk.normal.worst)} ms.` : ' There is no tested fix yet, so get the owner, ' + OWNER + ', to sign off first.'}`; },
+  why() { const p = ui.lastP; if (!p) return 'Pick a story first.'; return p.chk.reasons.length ? `<ul>${p.chk.reasons.map((r) => `<li>${r}</li>`).join('')}</ul>` : `No misses in 2,000 runs, the slowest is ${f1(DEADLINE - p.chk.normal.worst)} ms under the limit, and the 99th percentile hasn't jumped. Nothing to flag.`; },
+  changed() { const h = ui.hist; if (h.length < 1) return 'Nothing shipped yet, so there is nothing to compare.'; const b = h[h.length - 1], a = h[h.length - 2];
+    if (!a) return `Sprint 1 set the baseline: Company B's 99th percentile is ${f1(b.R.field.p99)} ms.`;
+    const d = (x, y) => `${f1(x)} → <b>${f1(y)} ms</b> (${y >= x ? '+' : '−'}${Math.round(Math.abs(y / x - 1) * 100)}%)`;
+    return `Since sprint ${a.i + 1}: Company A's 99th percentile went ${d(a.L.field.p99, b.L.field.p99)}. Company B's went ${d(a.R.field.p99, b.R.field.p99)}.${b.L.field.misses ? ` A's car was late <b style="color:var(--ember)">${b.L.field.misses}</b> times this sprint.` : ''}`; },
+  worse() { const rows = REQS.map((r) => { const H = ruleHistory(r, 'with'); const last = H.builds[BUILDS - 1]; return { r, H, W0: ruleHistory(r, 'without'), last }; });
+    const bad = rows.filter((x) => x.H.firstFlag != null || x.last.verdict !== 'pass' || x.r.pattern === 'pathfinder');
+    const car = ui.hist.length ? `<li><b>This car (REQ-AEB-001)</b>: Company A's slowest drive is ${f1(ui.hist[ui.hist.length - 1].L.field.worst)} ms, Company B's ${f1(ui.hist[ui.hist.length - 1].R.field.worst)} ms. Owner ${OWNER}.</li>` : '';
+    return `<ul>${car}${bad.map(({ r, H, W0, last }) => `<li><b>${r.short}</b> (${r.id}): ${ruleStory(r, W0, H)} Now ${f1(last.worst)} of ${f1(r.limit)} ms. Owner ${r.owner}, ${r.issue}.</li>`).join('')}</ul><span style="color:var(--dim)">The airbag is noisy but never flagged: PULSE doesn't cry wolf.</span>`; },
+};
+function ask(k) { const box = $('#answer'); if (!box) return; const q = QS.find((x) => x[0] === k)[1];
+  $$('#t-rovo .chips button').forEach((b) => b.classList.toggle('on', b.dataset.q === k));
+  box.innerHTML = `<div class="q">${q}</div><span style="color:var(--mute)">Reading the evidence…</span>`;
+  setTimeout(() => { const b2 = $('#answer'); if (b2) b2.innerHTML = `<div class="q">${q}</div><div>${ANSWERS[k]()}</div>`; }, 450); }
 
-const LOAD_BTN = '<div class="acts"><button class="act" data-evload>Load a real QNX run (.json)<small>an evidence file from PULSE on QNX 8.0 hardware</small></button></div>';
+const LOAD_BTN = '<div class="acts"><button class="act" data-evload>Load a QNX run (.json)<small>an evidence file from PULSE on QNX 8.0 hardware</small></button><button class="act" data-evsample>Load the sample run<small>example file in the same format</small></button></div>';
 function renderEvidence(h) {
   const ev = h.evidence; const txt = JSON.stringify(ev, null, 2);
   $('#t-evidence').innerHTML = `<div class="ev"><div class="story-line"><span class="k">${h.card.key}</span><b>evidence attached</b></div>
     <pre>${txt.replace(/</g, '&lt;')}</pre><div class="acts"><button class="act" id="dl">Download evidence.json<small>PULSE contract schema 1.0</small></button>
-    <button class="act" data-evload>Load a real QNX run<small>.json from the hardware rig</small></button></div></div>`;
+    <button class="act" data-evload>Load a QNX run<small>.json from the hardware rig</small></button><button class="act" data-evsample>Sample run<small>example file</small></button></div></div>`;
   $('#dl').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = `${ev.run_id}-evidence.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 }
-$('#t-evidence').addEventListener('click', (e) => { if (e.target.closest('[data-evload]')) $('#evfile').click(); });
+$('#t-evidence').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-evload]')) $('#evfile').click();
+  if (e.target.closest('[data-evsample]')) { try { loadEvidence(await (await fetch('demo-data/sample_evidence.json')).json(), 'sample'); } catch { /* offline file:// */ } }
+});
 
 /* real evidence from the QNX hardware rig: show it, and drive Company B's car with its slowest brake time */
 $('#evfile').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let ev; try { ev = JSON.parse(await f.text()); } catch { $('#t-evidence').innerHTML = `<div class="empty" style="color:var(--ember)">That file isn't valid JSON.</div>${LOAD_BTN}`; return; }
+  loadEvidence(ev, 'file');
+});
+async function loadEvidence(ev, kind) {
   const tasks = Array.isArray(ev.tasks) ? ev.tasks.filter((t) => t.latency_us && t.deadline_us) : [];
   if (!tasks.length) { $('#t-evidence').innerHTML = `<div class="empty" style="color:var(--ember)">No tasks with latency_us and deadline_us found. Expected the PULSE evidence schema 1.0.</div>${LOAD_BTN}`; return; }
   const brake = tasks.find((t) => /brake/i.test(t.task_id)) || tasks[0];
-  const rows = tasks.map((t) => { const ok = (t.deadline_misses || 0) === 0 && t.latency_us.max <= t.deadline_us;
-    return `<div class="row"><span>${String(t.task_id).replace(/</g, '&lt;')}</span><span class="mono">p99 ${(t.latency_us.p99 / 1000).toFixed(1)} · max ${(t.latency_us.max / 1000).toFixed(1)} / ${(t.deadline_us / 1000).toFixed(1)} ms</span><b style="color:${ok ? 'var(--teal)' : 'var(--ember)'}">${ok ? '✓' : '✕ ' + (t.deadline_misses || 0)}</b></div>`; }).join('');
+  const rules = ringFromEvidence(ev);
+  const rows = tasks.map((t) => { const ok = (t.deadline_misses || 0) === 0 && t.latency_us.max <= t.deadline_us; const rule = REQS.find((r) => r.id === rules.find((x) => x.task === t.task_id)?.id);
+    return `<div class="row"><span>${String(t.task_id).replace(/</g, '&lt;')}<small>${rule ? rule.short + ' · ' + rule.owner : ''}</small></span><span class="mono">p99 ${(t.latency_us.p99 / 1000).toFixed(1)} · max ${(t.latency_us.max / 1000).toFixed(1)} / ${(t.deadline_us / 1000).toFixed(1)} ms</span><b style="color:${ok ? 'var(--teal)' : 'var(--ember)'}">${ok ? '✓' : '✕ ' + (t.deadline_misses || 0)}</b></div>`; }).join('');
   const esc = (x) => String(x ?? '—').replace(/</g, '&lt;');
-  $('#t-evidence').innerHTML = `<div class="ev"><div class="story-line"><span class="k">REAL RUN</span><b>${esc(ev.run_id)} · ${esc(ev.target)} · QNX ${esc(ev.qnx_version)}</b></div>
+  $('#t-evidence').innerHTML = `<div class="ev"><div class="story-line"><span class="k">${kind === 'sample' ? 'SAMPLE RUN' : ev.origin === 'synthetic' ? 'SYNTHETIC' : 'REAL RUN'}</span><b>${esc(ev.run_id)} · ${esc(ev.target)} · QNX ${esc(ev.qnx_version)}</b></div>
     <div class="ac">build ${esc(ev.build_id)} · ${esc(ev.duration_s)} s · load: ${(ev.faults_injected || []).map(esc).join(', ') || 'none'}</div><div class="evrows">${rows}</div>
     <div class="ac">Company B's car now brakes with <b>${esc(brake.task_id)}</b>'s slowest real time, scaled to this street's ${DEADLINE} ms deadline.</div>${LOAD_BTN}</div>`;
   tab('evidence');
   if (ui.busy) return;
   const lat = Math.min(110, (brake.latency_us.max / brake.deadline_us) * DEADLINE);
-  ui.busy = true; await driveSides({ R: lat }, { R: `real QNX run ${ev.run_id || ''}` }, brake.samples || 0); ui.busy = false;
-});
+  ui.busy = true; await driveSides({ R: lat }, { R: `${kind === 'sample' ? 'sample' : 'QNX'} run ${ev.run_id || ''}` }, brake.samples || 0); ui.busy = false;
+}
 
 /* ------------------------------------------------------------------ world HUDs */
 function setReadout(s, mode, x = {}) {
@@ -236,7 +268,17 @@ $$('#chip-side button').forEach((b) => b.addEventListener('click', () => { ui.ch
 const chipMax = (on) => { document.body.classList.toggle('chipmax', on ?? !document.body.classList.contains('chipmax')); placeCap(); };
 $('#chip-max').addEventListener('click', () => chipMax());
 $('#btn-chip').addEventListener('click', () => chipMax());
-(function loop() { drawTimeline($('#tl'), ui.chip[ui.chipSide], { reveal: ui.reveal[ui.chipSide], big: document.body.classList.contains('chipmax') }); requestAnimationFrame(loop); })();
+const VIEW_T = { timeline: ['Inside the chip', 'one camera frame on the QNX scheduler'], runs: ['Averages lie', '200 CI runs vs PULSE\'s tail fit vs 3,000 drives'], trend: ['The trend', 'six sprints, both companies'] };
+function setView(v) { ui.chipView = v; $$('#chip-view button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); $('#chip-h').innerHTML = `${VIEW_T[v][0]} <small>${VIEW_T[v][1]}</small>`; $('#chip-side').style.visibility = v === 'trend' ? 'hidden' : ''; }
+$$('#chip-view button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.v)));
+function drawChip() {
+  const cv = $('#tl'), big = document.body.classList.contains('chipmax'), s = ui.chipSide, last = ui.hist[ui.hist.length - 1];
+  if (ui.chipView === 'runs') drawDust(cv, last && { ci: last[s].ci, field: last[s].field, label: `${s === 'L' ? 'Company A' : 'Company B'}, sprint ${last.i + 1}` }, { big });
+  else if (ui.chipView === 'trend') drawTrend(cv, ui.hist, { big });
+  else drawTimeline(cv, ui.chip[s], { reveal: ui.reveal[s], big });
+}
+(function loop() { drawChip(); requestAnimationFrame(loop); })();
+setInterval(() => { if (document.hidden) drawChip(); }, 200);
 
 /* ------------------------------------------------------------------ stress tests */
 const LOAD_TXT = {
@@ -321,7 +363,7 @@ async function tour() {
   const id = ++tourRun; const live = () => { if (id !== tourRun) throw new Abort(); };
   const W8 = async (ms) => { await sleep(ms); live(); };
   ui.tour = true; document.body.classList.add('tour'); $('#btn-story').classList.add('on');
-  overlay('#title', false); overlay('#end', false); closeOverlays(); chipMax(false); spot(null);
+  overlay('#title', false); overlay('#end', false); closeOverlays(); chipMax(false); spot(null); setView('timeline');
   SIDES.forEach((s) => W[s].setPace(true));
   await restart(); live();
   // queue every sprint's simulation in the worker right away; the tour plays them back as they finish
@@ -332,17 +374,19 @@ async function tour() {
     W.L.aerial(true); W.R.aerial(true);
     cap('PULSE · PARALLEL', 'Two companies build the same self-driving car. <b>Same team. Same code.</b>'); await W8(3200);
     W.L.aerial(false); W.R.aerial(false);
-    spot('#wL'); cap('COMPANY A', 'Company A tests every build with CI: <i>200 runs, pass or fail.</i>'); await W8(3000);
-    spot('#wR'); cap('COMPANY B', 'Company B also runs <b>PULSE</b>: 1,000 runs, stress tests, drift checks and the kernel trace.'); await W8(3500);
+    spot('#wL'); cap('COMPANY A', 'Company A tests every build with CI: <i>200 runs, pass or fail.</i>'); await W8(2800);
+    spot('#wR'); cap('COMPANY B', 'Company B also runs <b>PULSE</b>: 1,000 runs, stress tests, drift checks and the kernel trace.'); await W8(3300);
+    spot('#pipe'); cap('LIVE PIPELINE', 'Every run on the QNX target becomes an <b>evidence file</b>. The PULSE collector checks it and files the verdict in <b>Jira</b>.'); await W8(3200);
     spot('#p-chip'); cap('INSIDE THE CHIP', 'In each car, a QNX-style scheduler runs live in your browser. It decides when the brake fires. <b>Nothing is scripted.</b>'); await W8(3900);
-    spot('#worlds'); cap('THE TEST', 'A pedestrian steps out at 60 km/h. The brake must fire within <b>50 ms</b>. Every 1 ms late = <i>1.7 cm further</i>.'); await W8(3900);
+    spot('#worlds'); cap('THE TEST', 'A pedestrian steps out at 60 km/h. The brake must fire within <b>50 ms</b>. Every 1 ms late = <i>1.7 cm further</i>.'); await W8(3600);
 
     const step = async (pick, beat, lines) => {
       const P = pre[pick].then((x) => x.p), H = pre[pick].then((x) => x.h);
       spot('#p-board'); cap(beat, lines.pick); await select(pick, P); live(); const x = await pre[pick]; live();
       await W8(lines.pickMs || 2300);
       if (lines.check) { spot('#p-pulse'); cap(beat, lines.check(x)); await W8(lines.checkMs || 2800); }
-      if (lines.rovo) { tab('rovo'); spot('#p-pulse'); cap(beat, lines.rovo); await W8(3200); }
+      if (lines.rovo) { tab('rovo'); spot('#p-pulse'); cap(beat, lines.rovo); if (lines.ask) setTimeout(() => ask(lines.ask), 700); await W8(lines.rovoMs || 3200); }
+      if (lines.links) { spot('#t-check .links'); cap(beat, lines.links); await W8(3000); }
       if (lines.mcp) { tab('mcp'); spot('#p-pulse'); cap(beat, lines.mcp); await W8(2800); }
       tab('check'); spot(null);
       cap(beat, x.fix ? `Company B ships with PULSE's fix: <b>${x.p.card.fix.title}</b>. Company A ships it as is.` : 'Both companies ship it. Watch both cars.');
@@ -356,7 +400,7 @@ async function tour() {
     await step('maps', '[02] SPRINT 2', { pick: 'Live maps: 38 ms of heavy work. But at <b>priority 10</b>, QNX keeps it away from the brakes.', pickMs: 3000, after: res, afterMs: 1500 });
     await step('night', '[03] SPRINT 3', { pick: 'Sprint 3: <b>Pedestrian night mode</b>. CI will pass it.',
       check: (x) => `PULSE says <i>at risk</i>: the slowest run is ${f1(x.p.chk.normal.worst)} ms, too close to 50.`,
-      rovo: 'Rovo explains why in plain words, and suggests a fix PULSE has already re-tested.', after: (h) => `Both stop in time, but A has only <i>${cm(h.L.gap)} cm</i> to spare. B has <b>${cm(h.R.gap)} cm</b>.` });
+      rovo: 'Ask Rovo <b>“Can we ship this?”</b> It answers from the evidence: not as is. Take the fix PULSE has already re-tested.', ask: 'ship', rovoMs: 4200, after: (h) => `Both stop in time, but A has only <i>${cm(h.L.gap)} cm</i> to spare. B has <b>${cm(h.R.gap)} cm</b>.` });
     await step('logger', '[04] SPRINT 4', { pick: 'Sprint 4: a <b>debug logger</b> at priority 48. CI: <i>200 of 200 passed.</i>',
       mcp: 'PULSE sees the 99th percentile jump in one sprint. Every check is an <b>MCP call</b>, so agents and CI can run PULSE too.',
       after: (h) => `CI said green. On the road, A's car is <u>late ${h.L.field.misses} times in ${FIELD_RUNS.toLocaleString()} drives</u>. Worst stop: ${cm(h.L.gap)} cm past the line.`, afterMs: 2800 });
@@ -364,17 +408,25 @@ async function tour() {
     cap('INSIDE THE CHIP', 'Company A\'s worst frame. The logger (purple) keeps cutting in front of perception. The brake fires <u>after the red line</u>.'); await W8(4400);
     ui.chipSide = 'R'; syncSeg();
     cap('INSIDE THE CHIP', 'Company B, same moment: the logger runs at priority 12, after the brake chain. <b>Brake on time.</b>'); await W8(3200);
-    chipMax(false);
+    { const h4 = ui.hist[3]; ui.chipSide = 'L'; syncSeg(); setView('runs');
+      cap('AVERAGES LIE', `Company A's 200 CI runs: <b>${h4.L.ci.misses} missed</b>, so CI said pass. A tail fit on those same 200 runs says misses <i>will</i> happen (≈${f1(h4.L.ci.tail.perThousand)} per 1,000). The fleet: <u>${h4.L.field.misses} late in ${FIELD_RUNS.toLocaleString()}</u>.`); await W8(5600); }
+    setView('timeline'); chipMax(false);
     await step('telemetry', '[05] SPRINT 5', { pick: 'Sprint 5: cloud telemetry brings a custom “fast” lock.',
       check: () => 'PULSE reads the kernel trace: <i>priority inversion</i>, the bug that froze NASA\'s Mars Pathfinder.', checkMs: 3000,
+      links: `PULSE files it on <b>PULSE-35</b>, linked to the rule's owner (${OWNER}), its Confluence spec and the evidence: Atlassian's <b>Teamwork Graph</b>.`,
       after: (h) => h.L.rolled ? `A's CI catches this one and rolls back. But its logger is still on the road: <u>${h.L.field.misses} late stops</u>.` : res(h), afterMs: 2600 });
     await step('cyclist', '[06] SPRINT 6', { pick: 'Sprint 6: <b>cyclist detection</b>. Perception is out of room. PULSE suggests every 2nd frame.', pickMs: 2800,
       after: (h) => h.L.rolled ? `A's CI fails ${h.L.ci.misses} of 200 and rolls back. B ships it, safely.` : res(h) });
+    { const al = cusum(ui.hist.map((x) => x.L.field.p99)).alarmAt; setView('trend'); chipMax(true);
+      cap('THE TREND', `Six sprints at a glance. Company A's slowest runs crept up every sprint. A drift alarm (CUSUM) on A's <i>own</i> numbers would have fired at <i>sprint ${al != null ? al + 1 : 3}</i>, before its first late stop. Nobody was watching.`); await W8(5200);
+      setView('timeline'); chipMax(false); }
     tab('evidence'); spot('#p-pulse'); cap('EVIDENCE', 'Every build leaves an <b>evidence file</b> on its Jira story. Real runs from QNX hardware load right here.'); await W8(3000);
     spot(null); overlay('#stress', true); cap('BREAK IT', 'Finally, qnx-load fires <i>bursts of load</i> at both cars.');
     const out = await stress('burst', preStress); live();
     cap('BREAK IT', `Company A's build breaks: <u>${out.res.L.misses} of 1,000 late</u>. Company B's holds: <b>${out.res.R.misses} late</b>.`); await W8(2000);
-    cap('', ''); showEnd(); await W8(3800);
+    overlay('#rules', true); cap('EVERY RULE', 'Brakes are one rule. PULSE watches them all: airbag, robot arm, pacemaker, factory guard, even Mars Pathfinder. The noisy airbag never trips a <b>false alarm</b>.'); await W8(5200);
+    closeOverlays();
+    cap('', ''); showEnd(); await W8(3600);
     cap('', '<b>Build with context. Ship with confidence.</b>'); await W8(2800);
     cap('', '');
   } catch (e) { if (!(e instanceof Abort)) console.error(e); }
@@ -382,13 +434,13 @@ async function tour() {
 }
 function stopTour(abort = true) {
   if (abort) tourRun++;
-  ui.tour = false; ui.busy = false; document.body.classList.remove('tour'); $('#btn-story').classList.remove('on'); cap('', ''); spot(null); chipMax(false);
+  ui.tour = false; ui.busy = false; document.body.classList.remove('tour'); $('#btn-story').classList.remove('on'); cap('', ''); spot(null); chipMax(false); setView('timeline'); closeOverlays();
   SIDES.forEach((s) => W[s].setPace(false));
 }
 setInterval(() => {
   const t = ui.tour ? (performance.now() - tourT0) / 1000 : 0; $('#tourbar').style.width = ui.tour ? Math.min(100, (t / TOUR_LEN) * 100) + '%' : '0';
   const mm = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-  $('#btn-story').innerHTML = ui.tour ? `<span class="sq"></span>Exit tour ${mm(t)} / 2:00` : '<span class="rec"></span>Take the tour · 2:00';
+  $('#btn-story').innerHTML = ui.tour ? `<span class="sq"></span>Exit tour ${mm(t)} / ${mm(TOUR_LEN)}` : `<span class="rec"></span>Take the tour · ${mm(TOUR_LEN)}`;
 }, 250);
 $('#btn-story').addEventListener('click', () => (ui.tour ? stopTour() : tour()));
 $('#go-story').addEventListener('click', tour);
@@ -400,6 +452,42 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'c' || e.key === 'C') && !ui.tour) chipMax();
   if (e.key === 't' || e.key === 'T') ui.tour ? stopTour() : tour();
 });
+
+/* ------------------------------------------------------------------ every rule (six machines, Heartwood's model) */
+function ruleStory(r, W0, W1) {
+  if (r.pattern === 'noisy') return 'Noisy but always safe. PULSE never flags it: <b>no false alarms</b>.';
+  if (r.pattern === 'improve') return 'Faster every build. Nothing to flag.';
+  if (r.pattern === 'stable') return 'Steady and safe. Nothing to flag.';
+  if (r.pattern === 'pathfinder') return 'Build 3: priority inheritance was off, and the bus task <u>missed its cycle</u>. Turning it back on (QNX\'s default) fixed it from build 4.';
+  if (r.pattern === 'step') return `Build 11 gave a logging task too high a priority. PULSE flagged it at build <i>${W1.firstFlag + 1}</i>, the build it appeared${W0.firstFail != null ? `; CI alone saw a miss at build <u>${W0.firstFail + 1}</u>` : ''}.`;
+  return `${W0.firstFail != null ? `Without PULSE: first missed deadline at build <u>${W0.firstFail + 1}</u>. ` : ''}${W1.firstFlag != null ? `With PULSE: flagged at build <i>${W1.firstFlag + 1}</i>, fixed the next build.` : ''}`;
+}
+function renderRules() {
+  const dots = (H, mode) => H.builds.map((b) => { const v = mode === 'without' ? (b.misses ? 'fail' : 'pass') : b.verdict; return `<b class="b-${v}" title="build ${b.b + 1}: ${f1(b.worst)} ms"></b>`; }).join('');
+  $('#rules-list').innerHTML = REQS.map((r) => {
+    const W0 = ruleHistory(r, 'without'), W1 = ruleHistory(r, 'with');
+    const story = ruleStory(r, W0, W1);
+    return `<div class="rule"><div class="r-h"><b>${r.short}</b><span>${r.machine}</span><em>${f1(r.limit)} ms</em></div>
+      <p class="r-rule">${r.rule}</p><p class="r-why">${r.why}</p>
+      <div class="r-row"><span>CI only</span><i>${dots(W0, 'without')}</i></div><div class="r-row"><span>PULSE</span><i>${dots(W1, 'with')}</i></div>
+      <p class="r-story">${story}</p><div class="r-meta">${r.id} · owner ${r.owner} · ${r.issue} · 1 ms = ${r.physical.per} ${r.physical.unit} ${r.physical.label}</div></div>`;
+  }).join('');
+}
+renderRules();
+$('#btn-rules').addEventListener('click', () => overlay('#rules', true));
+
+/* ------------------------------------------------------------------ live pipeline strip */
+let pipeN = 48213, pipeI = 0, evN = 1;
+engine.call('baseline').then((x) => (ui.base = x));
+setInterval(() => {
+  const last = ui.hist[ui.hist.length - 1]; const lat = last ? last.R.field.lat : ui.base; if (!lat) return;
+  const x = lat[pipeI++ % lat.length]; pipeN += 1 + (pipeI % 3);
+  const v = x > DEADLINE ? 'fail' : x >= 0.8 * DEADLINE ? 'risk' : 'pass'; const pv = ui.sel && ui.lastP ? ui.lastP.chk.v : last ? (last.R.field.misses ? 'fail' : 'pass') : 'pass';
+  $('#pp-qnx').innerHTML = `run ${pipeN.toLocaleString()} · <b class="${v}">${f1(x)} ms</b>`;
+  if (pipeI % 6 === 0) $('#pp-ev').textContent = `run-${String(evN++ % 10000).padStart(4, '0')}.json`;
+  $('#pp-col').innerHTML = `<b class="${pv}">${VLABEL[pv].toLowerCase()}</b>`;
+  $('#pp-jira').textContent = `${ui.lastP ? ui.lastP.card.key : 'PULSE-31'} → ${OWNER}`;
+}, 450);
 
 /* ------------------------------------------------------------------ boot */
 renderBeads(); renderBoard(); scores();

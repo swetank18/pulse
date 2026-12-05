@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run-0013",
+  "build_id": "e41c0d9",
+  "target": "rpi5-aarch64",
+  "qnx_version": "8.0",
+  "started_at": "2026-12-04T10:15:00Z",
+  "duration_s": 60,
+  "faults_injected": ["cpu_hog_prio_10"],
+  "tasks": [
+    { "task_id": "brake_ctrl", "priority": 50, "period_us": 10000, "deadline_us": 50000, "samples": 6000,
+      "latency_us": { "min": 24100, "p50": 26300, "p99": 29800, "max": 31400 }, "jitter_us": 1150, "deadline_misses": 0 },
+    { "task_id": "airbag_fire", "priority": 60, "period_us": 1000, "deadline_us": 5000, "samples": 60000,
+      "latency_us": { "min": 1900, "p50": 2600, "p99": 3300, "max": 3650 }, "jitter_us": 240, "deadline_misses": 0 },
+    { "task_id": "robot_joint_loop", "priority": 45, "period_us": 1000, "deadline_us": 1000, "samples": 60000,
+      "latency_us": { "min": 410, "p50": 520, "p99": 760, "max": 880 }, "jitter_us": 70, "deadline_misses": 0 }
+  ],
+  "anomalies": []
+}

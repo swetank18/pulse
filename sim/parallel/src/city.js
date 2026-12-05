@@ -252,5 +252,5 @@ export class World {
   walk(a) { this.walkPh = (this.walkPh || 0) + a; const [l1, l2] = this.person.userData.legs; l1.rotation.z = Math.sin(this.walkPh) * 0.4; l2.rotation.z = -Math.sin(this.walkPh) * 0.4; }
   idle() { this.state.phase = 'idle'; this.placeIdle(); this.setShot('idle'); this.danger.material.opacity = 0; }
   aerial(on) { this.setShot(on ? 'aerial' : 'idle', on); }
-  setPace(fast) { this.pace = fast ? { cruise: 1.1, decide: 0.034, brake: 1.0 } : { cruise: 1.6, decide: 0.025, brake: 0.75 }; }
+  setPace(fast) { this.pace = fast ? { cruise: 0.9, decide: 0.04, brake: 1.3 } : { cruise: 1.6, decide: 0.025, brake: 0.75 }; }
 }
