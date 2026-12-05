@@ -10,7 +10,7 @@ modules:
       function: ingest
       urlFormat: v2
       response:
-        type: dynamic   # needed for the status codes in contracts/push_api.md (see its open item 1)
+        type: dynamic # needed for the status codes in contracts/push_api.md (see its open item 1)
   trigger:
     - key: pulse-on-install
       function: on-install
@@ -29,7 +29,7 @@ modules:
       handler: backend/index.onInstall
 
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/8d81dd44-1c21-4385-96d0-eef6fe49654e
   runtime:
     name: nodejs22.x
     memoryMB: 256
