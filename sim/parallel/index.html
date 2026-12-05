@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PULSE: PARALLEL — two companies, same code, one has PULSE</title>
+  <meta name="description" content="A live QNX scheduler simulation drives two self-driving cars. One company ships with CI only. The other ships with PULSE." />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><span class="logo"><i></i></span><b>PULSE</b><span class="sep">/</span><span class="par">PARALLEL</span></div>
+    <div id="beads" aria-label="Sprints"></div>
+    <div class="top-r">
+      <button id="btn-stress" class="pill-btn ghost" title="Break it with qnx-load">Break it</button>
+      <button id="btn-chip" class="pill-btn ghost" title="Inside the chip (C)">Inside the chip</button>
+      <button id="btn-sources" class="pill-btn ghost">Sources</button>
+      <button id="btn-story" class="pill-btn"><span class="rec"></span>Take the tour · 2:00</button>
+    </div>
+  </header>
+
+  <main id="worlds">
+    <section class="world" id="wL" data-side="L">
+      <canvas id="cvL"></canvas>
+      <div class="w-head"><span class="w-co">Company A</span><h2>Ships with <em>CI only</em></h2><p>200 pass / fail tests per build</p></div>
+      <div class="w-chips"><span class="chip" id="ciL">CI —</span><span class="chip" id="fdL">Field —</span></div>
+      <div class="readout" id="roL"></div>
+      <div class="w-score"><div><b id="valL">0</b><span>value live</span></div><div><b id="failL">0</b><span>field failures</span></div></div>
+    </section>
+    <div id="seam"><span>same code</span></div>
+    <section class="world" id="wR" data-side="R">
+      <canvas id="cvR"></canvas>
+      <div class="w-head"><span class="w-co pulse">Company B</span><h2>Ships with <em>PULSE</em></h2><p>1,000 runs · qnx-load stress · drift · kernel trace</p></div>
+      <div class="w-chips"><span class="chip" id="ciR">CI —</span><span class="chip" id="fdR">Field —</span></div>
+      <div class="readout" id="roR"></div>
+      <div class="w-score"><div><b id="valR">0</b><span>value live</span></div><div><b id="failR">0</b><span>field failures</span></div></div>
+    </section>
+  </main>
+
+  <footer id="dock">
+    <section class="panel" id="p-board">
+      <div class="p-head"><span class="beat" id="board-beat">[01]</span><h3 id="board-title">Sprint 1 · pick a story</h3></div>
+      <div id="cards"></div>
+    </section>
+    <section class="panel" id="p-pulse">
+      <div class="p-head"><span class="beat">PULSE</span><div class="tabs" id="tabs"><button data-t="check" class="on">Check</button><button data-t="rovo">Rovo</button><button data-t="mcp">MCP</button><button data-t="evidence">Evidence</button></div></div>
+      <div class="tab on" id="t-check"><div class="empty">Pick a story card. PULSE tests it before it merges.</div></div>
+      <div class="tab" id="t-rovo"><div class="empty">Rovo explains PULSE's findings in plain words.</div></div>
+      <div class="tab mono" id="t-mcp"><pre id="term"></pre></div>
+      <div class="tab" id="t-evidence"><div class="empty">Ship a build to get its evidence file.</div></div>
+    </section>
+    <section class="panel" id="p-chip">
+      <div class="p-head"><span class="beat">CPU</span><h3>Inside the chip <small>one camera frame on the QNX scheduler</small></h3>
+        <div class="seg" id="chip-side"><button data-s="L">A · CI</button><button data-s="R" class="on">B · PULSE</button></div>
+        <button class="icon" id="chip-max" title="Full screen (C)">⤢</button></div>
+      <canvas id="tl"></canvas>
+      <div class="empty chip-empty" id="chip-empty">Ship a build. You'll see the worst frame of its 3,000 field drives here, thread by thread.</div>
+    </section>
+  </footer>
+
+  <!-- overlays -->
+  <div id="title" class="overlay on">
+    <div class="t-inner">
+      <span class="kicker">QNX Global Hackathon · Atlassian Codegeist 2026</span>
+      <h1>Two companies.<br />Same code.<br /><em>One has PULSE.</em></h1>
+      <p class="lede">You are the release manager for a self-driving car. Every sprint you ship one new feature. A real-time scheduler, running live in your browser, decides how fast the car can brake. Nothing is scripted.</p>
+      <ol class="beats3">
+        <li><b>[01]</b>Pick a Jira story. Both companies merge the same code.</li>
+        <li><b>[02]</b>Company A runs 200 pass/fail tests. Company B also runs PULSE.</li>
+        <li><b>[03]</b>Watch both cars meet a pedestrian. Every 1 ms late = 1.7 cm further.</li>
+      </ol>
+      <div class="t-cta"><button id="go-play" class="big">Play the six sprints</button><button id="go-story" class="big ghost"><span class="rec"></span>Take the 2-minute tour</button></div>
+    </div>
+  </div>
+
+  <div id="tourbar"></div>
+  <div id="spot"></div>
+  <input type="file" id="evfile" accept=".json,application/json" hidden />
+  <div id="caption"><span id="cap-beat"></span><span id="cap-text"></span></div>
+
+  <div id="stress" class="overlay drawer">
+    <div class="d-inner">
+      <div class="d-head"><h3>Break it <small>qnx-load stress tests on the current builds</small></h3><button class="icon" data-close>✕</button></div>
+      <div id="loads"></div>
+      <div id="stress-out"></div>
+    </div>
+  </div>
+
+  <div id="sources" class="overlay drawer">
+    <div class="d-inner">
+      <div class="d-head"><h3>Sources &amp; honesty</h3><button class="icon" data-close>✕</button></div>
+      <div class="src">
+        <p><b>What is real.</b> The scheduler in this page is a real discrete-event simulation of fixed-priority preemptive scheduling, periodic and chained threads, and mutexes with or without priority inheritance, the rules QNX Neutrino uses. Every latency, miss and stopping point comes out of it. Change the code and the result changes.</p>
+        <p><b>What is a model.</b> Thread costs and priorities are a made-up but realistic car computer. It is not measured on a real vehicle. PULSE's real harness runs on QNX 8.0 on a Raspberry Pi 5 and writes the same evidence format you can export here.</p>
+        <ul>
+          <li><a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_Thread_scheduling.html" target="_blank" rel="noopener">QNX 8.0 · Thread scheduling (priorities, preemption, FIFO)</a></li>
+          <li><a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/kernel_Priority_inheritance_mutexes.html" target="_blank" rel="noopener">QNX 8.0 · Priority inheritance and mutexes</a></li>
+          <li><a href="https://www.qnx.com/developers/docs/8.0/com.qnx.doc.ide.userguide/topic/sysprof_ov.html" target="_blank" rel="noopener">QNX Momentics · System Profiler (the "inside the chip" view)</a></li>
+          <li><a href="https://www.euroncap.com/en/for-engineers/protocols/" target="_blank" rel="noopener">Euro NCAP AEB pedestrian protocols (test speeds up to 60 km/h)</a></li>
+          <li><a href="https://www.cs.cornell.edu/courses/cs614/1999sp/papers/pathfinder.html" target="_blank" rel="noopener">What really happened on Mars Pathfinder (a famous priority inversion)</a></li>
+          <li><a href="https://developer.atlassian.com/platform/forge/" target="_blank" rel="noopener">Atlassian Forge</a> · <a href="https://www.atlassian.com/software/rovo" target="_blank" rel="noopener">Rovo</a> · <a href="https://modelcontextprotocol.io/" target="_blank" rel="noopener">Model Context Protocol</a></li>
+        </ul>
+        <p class="mono small">Physics: 60 km/h = 16.67 m/s → 1.67 cm per ms. Full braking 9 m/s² → 15.4 m. The 50 ms deadline is where the car stops exactly at the line.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="end" class="overlay">
+    <div class="t-inner">
+      <span class="kicker">Six sprints later</span>
+      <h1 id="end-h">Same code.<br /><em>Different cars.</em></h1>
+      <div id="end-grid"></div>
+      <p class="lede" id="end-p"></p>
+      <h2 class="sign">Build with context. Ship with confidence.</h2>
+      <div class="t-cta"><button id="again" class="big">Play again</button><button id="end-chip" class="big ghost">See the worst frame</button></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
