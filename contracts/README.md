@@ -10,7 +10,7 @@ change is announced in the daily sync the same day.
 | `verdict_rules.md` | Validity checks, run/build verdicts, regressions | collector, Forge backend |
 | `push_api.md` | Collector → Forge web trigger | collector, Forge backend |
 | `test_vectors/` | Verdict cases (`v*.json`) and rejection cases (`x*.json`) | collector and Forge must both pass all |
-| `resolvers.md` | Forge resolver API for the UI | written at the start of Phase 2 |
+| `resolvers.md` | Forge resolver API for the UI | Forge UI modules (Dev 1), Forge backend |
 | `tools/validate.py` | Validates evidence, requirements and vector files | everyone (`pip install jsonschema`) |
 
 ```bash
@@ -55,3 +55,17 @@ After the freeze, any change bumps `schema_version` and is announced.
     re-posts are idempotent, a different record under the same `run_id` gets `409`, and the body
     limit is 128 KiB.
 11. **Validation order and error codes** (`verdict_rules.md` §1), with rejection vectors.
+
+### Phase 2 additions (v1.0, no `schema_version` change; announce these)
+
+1. **`resolvers.md`** written: seven read-only resolvers on function `resolver`, two admin
+   resolvers on function `admin-resolver`, and an `{ok, data | error}` envelope.
+2. **`started_at` is checked strictly** in `tools/validate.py`. It needs a full date, a time with
+   seconds, an optional fraction and an upper case `Z`. Before this, Python's
+   `fromisoformat` let through `2026-11-14T10:15Z`, `20261114T101500Z` and lower case `t`.
+   The schema text always asked for this format. New rejection vector
+   `x008_started_at_without_seconds`. **Collector (Dev 2): copy the same check.**
+3. **`POST /requirements`**: a duplicate `req_id` inside one request is `schema_invalid`. Any
+   top level key other than `requirements` is also `schema_invalid`.
+4. **Push token per installation** is live: it is made on install and shown on the admin page.
+   `PULSE_TOKEN` stays as a development override (`push_api.md`).

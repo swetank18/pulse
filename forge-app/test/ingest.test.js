@@ -3,16 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { handlePush, MAX_BODY_BYTES } from '../src/backend/ingest.js';
+import { memoryStore } from '../src/backend/store.js';
+import { requirement } from './helpers/fixtures.js';
 
 const TOKEN = 'test-token';
 const sample = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', '..', 'contracts', 'test_vectors', 'v001_pass_clean.json'), 'utf8'),
 ).evidence;
-
-function memoryStore() {
-  const data = new Map();
-  return { data, get: async (k) => data.get(k), set: async (k, v) => void data.set(k, v) };
-}
 
 const call = async (deps, { method = 'POST', userPath = '/evidence', token = TOKEN, headerName = 'x-pulse-token', body } = {}) => {
   const headers = { 'content-type': ['application/json'] };
@@ -68,4 +65,44 @@ test('rejects bad bodies with the contract error codes', async () => {
 test('unknown routes return 404', async () => {
   const res = await call({ store: memoryStore(), expectedToken: TOKEN }, { method: 'DELETE', userPath: '/evidence' });
   assert.deepEqual([res.status, res.json.error], [404, 'not_found']);
+});
+
+test('rejects schema and semantic errors with the verdict_rules.md codes, storing nothing', async () => {
+  const deps = { store: memoryStore(), expectedToken: TOKEN };
+  const missing = structuredClone(sample);
+  delete missing.tasks[0].deadline_misses;
+  assert.equal((await call(deps, { body: JSON.stringify(missing) })).json.error, 'schema_invalid');
+  const dup = { ...sample, tasks: [sample.tasks[0], sample.tasks[0]] };
+  assert.equal((await call(deps, { body: JSON.stringify(dup) })).json.error, 'duplicate_task_id');
+  const anomaly = { ...sample, anomalies: [{ task_id: 'nope', kind: 'x', message: 'm' }] };
+  const res = await call(deps, { body: JSON.stringify(anomaly) });
+  assert.deepEqual([res.status, res.json.error, res.json.detail], [400, 'anomaly_unknown_task', 'nope']);
+  assert.equal(deps.store.data.size, 0);
+});
+
+const postReqs = (deps, body) => call(deps, { userPath: '/requirements', body: JSON.stringify(body) });
+
+test('POST /requirements upserts by req_id and leaves others alone', async () => {
+  const deps = { store: memoryStore(), expectedToken: TOKEN };
+  const a = requirement();
+  const b = requirement({ req_id: 'REQ-FUS-001', task_id: 'sensor_fusion', jira_issue: 'PULSE-2' });
+  assert.deepEqual(await postReqs(deps, { requirements: [a, b] }), { status: 200, json: { accepted: true, upserted: 2 } });
+  await postReqs(deps, { requirements: [{ ...a, max_latency_us: 1500 }] });
+  assert.equal(deps.store.data.get('req:REQ-BRK-001').max_latency_us, 1500);
+  assert.equal(deps.store.data.get('req:REQ-FUS-001').task_id, 'sensor_fusion');
+});
+
+test('POST /requirements is all or nothing', async () => {
+  const deps = { store: memoryStore(), expectedToken: TOKEN };
+  const good = requirement();
+  const bad = requirement({ req_id: 'REQ-X-1', max_latency_us: 0 });
+  const res = await postReqs(deps, { requirements: [good, bad] });
+  assert.deepEqual([res.status, res.json.error], [400, 'schema_invalid']);
+  assert.match(res.json.detail, /^requirements\[1\]/);
+  const twice = await postReqs(deps, { requirements: [good, good] });
+  assert.match(twice.json.detail, /duplicate req_id/);
+  assert.equal((await postReqs(deps, [good])).json.error, 'schema_invalid');
+  assert.equal((await postReqs(deps, { requirements: Array(201).fill(good) })).json.error, 'schema_invalid');
+  assert.equal((await call(deps, { userPath: '/requirements', body: '[' })).json.error, 'invalid_json');
+  assert.equal(deps.store.data.size, 0);
 });

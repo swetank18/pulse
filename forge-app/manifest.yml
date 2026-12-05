@@ -11,9 +11,22 @@ modules:
       urlFormat: v2
       response:
         type: dynamic   # needed for the status codes in contracts/push_api.md (see its open item 1)
+  trigger:
+    - key: pulse-on-install
+      function: on-install
+      events:
+        - avi:forge:installed:app
   function:
     - key: ingest
       handler: backend/index.ingest
+    # Dev 1: point every UI module at `resolver` (read-only queries, contracts/resolvers.md).
+    - key: resolver
+      handler: backend/index.resolver
+    # Only the admin page module may use this one: it returns the push URL and token.
+    - key: admin-resolver
+      handler: backend/index.adminResolver
+    - key: on-install
+      handler: backend/index.onInstall
 
 app:
   id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000

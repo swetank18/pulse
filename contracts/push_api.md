@@ -12,10 +12,11 @@ Pushing is **optional**. The QNX side and the collector must work fully without 
   * Development: `forge webtrigger create` (choose the installation) prints it.
   * Judges and other sites: the PULSE admin page shows it (Phase 2; see open item 2).
 * **Token.** Shared secret sent in the `X-PULSE-Token` header.
-  * Phase 0: one value per Forge environment, set with
-    `forge variables set --encrypt PULSE_TOKEN <value>`.
-  * Phase 2: a random token per installation, made on install and shown on the admin page.
-    `PULSE_TOKEN` keeps working as an override in development.
+  * Normal case: a random token per installation, made on install (and on first open of the
+    admin page if missing) and shown on the admin page (`getPushConfig`, `resolvers.md`).
+    The admin page can rotate it. The old token stops working at once.
+  * Development override: when the Forge variable `PULSE_TOKEN` is set
+    (`forge variables set --encrypt PULSE_TOKEN <value>`), it is the only valid token.
 * The collector reads both from its own config or environment (`PULSE_PUSH_URL`,
   `PULSE_PUSH_TOKEN`) and must never log the token.
 
@@ -64,7 +65,8 @@ collector.
 Body: `{ "requirements": [ <requirement>, ... ] }`, at most 200 items. Each item must pass
 `requirement.schema.json`. An item **replaces** the stored requirement with the same
 `req_id`, or is created if none exists. Requirements missing from the list are left alone.
-The call is all or nothing: one invalid item rejects the whole request.
+The call is all or nothing: one invalid item rejects the whole request. The body may hold no
+other top level key, and one `req_id` may appear only once per request (`schema_invalid`).
 
 | Status | Body |
 |---|---|
@@ -81,9 +83,9 @@ Any other method or path → `404` `{ "accepted": false, "error": "not_found" }`
    Atlassian." If the Codegeist rules or a bonus need that badge, this changes: the server
    returns a fixed `200`, and the collector confirms storage some other way. Dev 3 decides
    and announces this.
-2. **Getting the URL on a judge's site.** Needs an admin page module (a manifest request from
-   Dev 1) that calls the backend for `webTrigger.getUrl("pulse-ingest")` and the per-install
-   token. Agree on it at the start of Phase 2.
+2. **Getting the URL on a judge's site.** *Resolved (backend side):* resolver `getPushConfig`
+   on function `admin-resolver` returns the URL and the per-install token (`resolvers.md`).
+   Still needed: the `jira:adminPage` module that shows it (Dev 1 manifest request).
 
 ## Example
 
