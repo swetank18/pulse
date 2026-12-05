@@ -15,6 +15,7 @@ Needs: pip install jsonschema   (4.x)
 Exit code: 0 if everything is valid, 1 otherwise.
 """
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -51,11 +52,18 @@ def _first_schema_error(name, doc):
     return f"{where}: {err.message}"
 
 
+# Full date, full time with seconds, optional fraction, upper-case T and Z. Kept identical to
+# isRfc3339Utc() in forge-app/src/backend/validate.js; datetime.fromisoformat alone is looser
+# (it accepts 10:15Z, basic format and lower case).
+_RFC3339_UTC = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?Z$", re.ASCII)
+
+
 def _is_rfc3339_utc(value):
-    if not isinstance(value, str) or not value.endswith("Z"):
+    m = _RFC3339_UTC.match(value) if isinstance(value, str) else None
+    if not m:
         return False
     try:
-        datetime.fromisoformat(value[:-1] + "+00:00")
+        datetime(*(int(g) for g in m.groups()[:6]))
         return True
     except ValueError:
         return False

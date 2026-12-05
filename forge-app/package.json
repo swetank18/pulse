@@ -2,14 +2,19 @@
   "name": "pulse-forge-app",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "PULSE for Jira: live RTOS timing evidence per requirement (Forge app)",
   "license": "MIT",
   "scripts": {
     "test": "node --test test/",
+    "sync-contracts": "node scripts/sync-contracts.mjs",
     "lint": "forge lint"
   },
   "dependencies": {
-    "@forge/kvs": "^1.0.0"
+    "@forge/api": "^8.5.1",
+    "@forge/kvs": "^1.0.0",
+    "@forge/resolver": "^2.0.2",
+    "ajv": "^8.20.0"
   },
   "engines": {
     "node": ">=20"

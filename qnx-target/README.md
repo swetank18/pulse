@@ -6,7 +6,7 @@ Atlassian dependency.
 | Path | What | Phase |
 |---|---|---|
 | `probe/` | `pulse-probe`: SCHED_FIFO + timer pulses + `ClockCycles()` hello world; also the build template | 0 |
-| `core/` | `pulse-core`: periodic tasks, measurement, kernel event tracing, evidence JSON | 1 |
+| `core/` | `pulse-core`: periodic tasks, measurement, kernel event tracing, evidence JSON (see below) | 1 |
 
 ## Phase 0 setup (host: Ubuntu)
 
@@ -39,3 +39,44 @@ deviation) in the daily sync. Notes:
   tick becomes part of the measured latency, not a measurement error.
 * Never commit the SDP, the target image (`*.ifs`, `*.img`, `*.qcow2`) or licence files.
   `.gitignore` blocks the usual names.
+
+## pulse-core (Phase 1)
+
+Three periodic tasks, each its own `SCHED_FIFO` thread woken by a timer pulse on a private
+channel. Task set and timing match the requirements used in `contracts/test_vectors/`:
+
+| task_id | prio | period | deadline | work per job | traced |
+|---|---|---|---|---|---|
+| `brake_ctrl` | 50 | 1 ms | 2 ms | 100 µs | yes |
+| `sensor_fusion` | 40 | 5 ms | 5 ms | 600 µs | |
+| `logger` | 10 | 100 ms | 100 ms | 2 ms | |
+
+* **Releases are absolute.** Job *k* is released at `start + k × period` on `CLOCK_MONOTONIC`;
+  the timer is re-armed with `TIMER_ABSTIME` for every job, so tick rounding cannot make the
+  schedule drift over a long run.
+* **Latency** = `ClockCycles()` at completion minus the scheduled release (mapped to cycles via
+  one anchor pair taken at startup), rounded up to µs. Statistics and miss counting follow
+  `contracts/evidence.schema.json`; released jobs that never complete count as misses.
+* **Starvation-safe.** A supervisor thread at the top priority ends the run on time; a task
+  starved by `pulse-load` is snapshotted anyway (`samples: 0` gives `latency_us: null`).
+* `mlockall()` keeps pages resident so page faults do not show up as latency.
+
+```bash
+cd qnx-target/core
+make host-test             # on the build host, no SDP: unit tests + schema check of the writer
+make                       # or: make ARCH=aarch64le for the Pi 5
+scp out/x86_64/pulse-core root@<target-ip>:/tmp/
+
+# on the target
+tracelogger -d1 -n 0 -f /tmp/pulse.kev &               # optional kernel trace, waits for us
+/tmp/pulse-core -o /tmp/run.json -d 60 -b <git-sha> -T /tmp/pulse.kev
+/tmp/pulse-core -o /tmp/run-hog.json -d 60 -b <git-sha> -f cpu_hog_prio_45   # with pulse-load running
+```
+
+It prints a per-task table to stderr and writes the evidence JSON atomically (temp file and
+rename). Validate it on the host with `python3 contracts/tools/validate.py evidence run.json`.
+`-h` lists every option.
+
+**Not yet verified on QNX** (SDP not installed on the dev machine yet). Check against the 8.0
+docs on first build: `trace_logi()` / `-ltracelog`, `_NTO_TRACE_SETALLCLASSESFAST`,
+`_NTO_CHF_PRIVATE`, `pthread_setname_np()`, and that `uname -r` prints `8.0.x`.

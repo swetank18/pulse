@@ -59,3 +59,20 @@ Docs:
 [graph:connector](https://developer.atlassian.com/platform/forge/manifest-reference/modules/teamwork-graph-connector/) ·
 [querying ingested data](https://developer.atlassian.com/platform/teamwork-graph/querying-ingested-data/) ·
 [relationships](https://developer.atlassian.com/platform/teamwork-graph/create-relationships/)
+
+## Forge backend (Phase 2)
+
+`forge-app/src/backend/`, all logic platform-free and covered by `npm test`:
+
+| File | Role |
+|---|---|
+| `index.js` | Forge wiring only: web trigger `ingest`, functions `resolver` / `adminResolver`, install trigger `onInstall` |
+| `ingest.js` | Push API (`contracts/push_api.md`): token, routing, size limit, validation, idempotent run storage, requirement upsert |
+| `validate.js` + `contract-schemas.js` | `verdict_rules.md` §1 with the contract schemas (generated copy, `npm run sync-contracts`). Fuzzed against `contracts/tools/validate.py` with 15,000 mutated records (incl. timestamp edge cases): identical error codes |
+| `verdict.js` | Run verdicts (§3), build verdicts, build order, current status, regressions (§5–6) |
+| `queries.js` / `resolvers.js` | `contracts/resolvers.md`. The Phase 3 Rovo actions and MCP tools reuse `queries.js` |
+| `store.js` | KVS layout `run:<id>` / `req:<id>` plus the push token secret. Verdicts are computed on read, never stored |
+
+Data flow on push: collector → `POST /evidence` → validate → `run:<id>` (immutable; an
+identical re-post is a no-op, a different one is `409`). On read: load runs and requirements →
+verdict engine → resolver envelope `{ok, data | error}`.
