@@ -1,8 +1,8 @@
 # PULSE Forge app manifest. Owner: Dev 3.
 # Dev 1: request UI modules by opening a PR that adds the entry; Dev 3 reviews and merges.
 #
-# app.id is a placeholder. Run `forge register` in forge-app/ once to replace it with the
-# real id (the CLI rewrites this line).
+# app.id is the registered PULSE app (Developer Space "PULSE"). Do not run `forge register`
+# again: it would replace the id and split the installs.
 
 modules:
   webtrigger:
