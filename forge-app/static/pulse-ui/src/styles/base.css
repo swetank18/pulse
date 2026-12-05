@@ -1,0 +1,103 @@
+/*
+ * Atlassian design tokens only (var(--ds-...)). Inside Jira/Confluence they come
+ * from view.theme.enable(); in the browser preview from @atlaskit/tokens.
+ * The fallbacks are the light theme values, used only if tokens fail to load.
+ * No inline styles anywhere: Forge's default content security policy blocks them.
+ */
+
+:root {
+  --pulse-radius: var(--ds-radius-large, 8px);
+  --pulse-gap-block: var(--ds-space-400, 32px);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ds-surface, #ffffff);
+  color: var(--ds-text, #292a2e);
+  font: var(--ds-font-body, normal 400 14px/20px ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ds-border-focused, #4688ec);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.subtle {
+  color: var(--ds-text-subtle, #505258);
+}
+
+.subtlest {
+  color: var(--ds-text-subtlest, #6b6e76);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Status colours: Atlassian standard success / warning / danger / neutral. */
+.status-pass {
+  --status-bg: var(--ds-background-success, #dcfff1);
+  --status-text: var(--ds-text-success, #216e4e);
+  --status-icon: var(--ds-icon-success, #22a06b);
+}
+
+.status-at_risk {
+  --status-bg: var(--ds-background-warning, #fff7d6);
+  --status-text: var(--ds-text-warning, #a54800);
+  --status-icon: var(--ds-icon-warning, #e06c00);
+}
+
+.status-fail {
+  --status-bg: var(--ds-background-danger, #ffeceb);
+  --status-text: var(--ds-text-danger, #ae2e24);
+  --status-icon: var(--ds-icon-danger, #c9372c);
+}
+
+.status-no_data {
+  --status-bg: var(--ds-background-neutral, #0515240f);
+  --status-text: var(--ds-text-subtle, #505258);
+  --status-icon: var(--ds-icon-subtle, #6b6e76);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
